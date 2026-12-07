@@ -750,7 +750,7 @@ function settingsTab(vm) {
 
 function coachingTab(vm) {
   const c = vm.coaching;
-  const rungBtn = (name, lvl, cur) => `<button type="button" data-action="setLadderRung" data-arg="${escapeHtml(name)}|${lvl}" style="width:48px;height:48px;min-height:48px;border-radius:50%;border:2px solid ${lvl <= cur ? "var(--btn-primary-bg,var(--aqua))" : "var(--hairline)"};background:${lvl <= cur ? "var(--btn-primary-bg,var(--aqua))" : "var(--surface)"};color:${lvl <= cur ? "var(--btn-primary-text,#fff)" : "var(--ink-soft)"};font-weight:900;font-size:15px;cursor:pointer;font-family:inherit;">${lvl}</button>`;
+  const rungBtn = (name, lvl, cur, action = "setLadderRung") => `<button type="button" data-action="${action}" data-arg="${escapeHtml(name)}|${lvl}" style="width:48px;height:48px;min-height:48px;border-radius:50%;border:2px solid ${lvl <= cur ? "var(--btn-primary-bg,var(--aqua))" : "var(--hairline)"};background:${lvl <= cur ? "var(--btn-primary-bg,var(--aqua))" : "var(--surface)"};color:${lvl <= cur ? "var(--btn-primary-text,#fff)" : "var(--ink-soft)"};font-weight:900;font-size:15px;cursor:pointer;font-family:inherit;">${lvl}</button>`;
   return `
   <div style="display:flex;flex-direction:column;gap:14px;">
     ${!c.showGate ? "" : card(`
@@ -770,6 +770,27 @@ function coachingTab(vm) {
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
             <span style="flex:1;min-width:180px;font-size:14px;font-weight:800;color:var(--ink);">${esc(r.name)}</span>
             <div style="display:flex;gap:6px;">${[1, 2, 3, 4, 5].map(l => rungBtn(r.name, l, r.level)).join("")}</div>
+          </div>`).join("")}
+      </div>`)}
+    ${card(`
+      ${secTitle("Station steps" + (c.stepAsks ? " · " + c.stepAsks + " ask" + (c.stepAsks === 1 ? "" : "s") : ""))}
+      <div style="font-size:13px;color:var(--ink-soft);margin:4px 0 12px;line-height:1.3;">Step 1 → 5 for each movement. The session shows her step; warm-up round 1 is one step lower. The app never changes a step by itself.</div>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        ${c.stepRows.map(r => `
+          <div style="display:flex;flex-direction:column;gap:6px;" data-station-step="${esc(r.key)}">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span style="flex:1;min-width:180px;">
+                <span style="display:block;font-size:13px;font-weight:900;color:var(--ink-soft);text-transform:uppercase;letter-spacing:var(--ls-label);">${esc(r.label)}</span>
+                <span style="font-size:14px;font-weight:800;color:var(--ink);">${esc(r.name)}</span>
+              </span>
+              <div style="display:flex;gap:6px;">${[1, 2, 3, 4, 5].map(l => rungBtn(r.key, l, r.level, "setStationStep")).join("")}</div>
+            </div>
+            ${r.ask ? `
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--sun-wash);border-radius:var(--radius-md);padding:8px 12px;" data-step-ask-row="${esc(r.key)}">
+              <span style="flex:1;min-width:160px;font-size:14px;font-weight:900;color:var(--sun-ink);">🙋 ${esc(r.ask)}</span>
+              <button type="button" data-action="approveStepUp" data-arg="${esc(r.key)}" style="${kidButton("primary", { minH: 48, px: 14 })}padding:0 16px;">Approve</button>
+              <button type="button" data-action="declineStepUp" data-arg="${esc(r.key)}" style="${kidButton("neutral", { minH: 48, px: 14 })}padding:0 16px;">Not yet</button>
+            </div>` : ""}
           </div>`).join("")}
       </div>`)}
     ${card(`

@@ -41,9 +41,13 @@ const repPick   = pick(e => e.byReps && e.prescription && !e.prescription.keepGo
 const timedPick = pick(e => !e.byReps && e.work > 0);
 ok(repPick && timedPick, "the plan has a rep move and a timed move to borrow");
 
+/* Round 16: a station can run a different move per round (`byRound`, e.g. the
+   warm-up's round 1 one step down), and the runner runs that round's move — so
+   the lead-in goes on every round's move, not only the one that stands for it. */
 const withLeadIn = async (target, fn) => {
-  target.ex.leadInSeconds = LEAD;
-  try { return await fn(); } finally { delete target.ex.leadInSeconds; }
+  const all = [target.ex, ...((target.ex.byRound || []).filter(Boolean))];
+  all.forEach(e => { e.leadInSeconds = LEAD; });
+  try { return await fn(); } finally { all.forEach(e => { delete e.leadInSeconds; }); }
 };
 
 /* Watches one move through a run: when its lead-in was first on screen, when
@@ -55,6 +59,10 @@ async function watch(target, { onLeadIn, voice = false } = {}) {
   const s = await runSession({ dayKey: target.day, light: "red", gateUnlocked: true, seed: voice ? voiceOn : undefined }, {
     onTick: (ms, sess) => {
       if (answerChecks(sess)) return;
+      /* Round 16: the warm-up runs two rounds, so the borrowed move can come
+         round again. Only its FIRST time through is watched. */
+      if (seen.closed) return;
+      if (sess.ledger.some(l => l.name === name) && !(sess.currentEx && sess.currentEx.name === name)) { seen.closed = true; return; }
       const on = sess.currentEx && sess.currentEx.name === name;
       if (!on) { if (acted && seen.stepsAfterBack.length < 3) seen.stepsAfterBack.push(sess.stepIdx); return; }
       if (seen.firstTick < 0) { seen.firstTick = ms; seen.firstPhase = sess.phase; seen.stepIdx = sess.stepIdx; }
@@ -142,7 +150,10 @@ async function watch(target, { onLeadIn, voice = false } = {}) {
   ok(could === true, "Back is offered during the lead-in");
   ok(bk.seen.stepsAfterBack[0] === bk.seen.stepIdx - 1, "and it goes back to the move before (step "
      + bk.seen.stepsAfterBack[0] + ", was " + bk.seen.stepIdx + ")");
-  ok(bk.s.ledger.filter(l => l.name === repPick.ex.name).length === 1 && bk.row.status === "done",
+  // Once IN THAT ROUND (round 16: the warm-up runs the same move again in
+  // round 2, which is a different row).
+  const firstRound = bk.row && bk.row.round;
+  ok(bk.s.ledger.filter(l => l.name === repPick.ex.name && l.round === firstRound).length === 1 && bk.row.status === "done",
      "then the move comes round again and is done once");
 
   const st = await withLeadIn(repPick, () => watch(repPick, { onLeadIn: () => engine.endFromStop("break") }));

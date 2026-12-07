@@ -181,11 +181,16 @@ export function normalizePrescription(p) {
      read it. Two sides only; anything else is a prescription, not a footnote. */
   const sideReps = Array.isArray(p.sideReps) && p.sideReps.length === sides
     ? p.sideReps.map(n => Math.max(1, Number(n) || 1)) : null;
+  /* A COUNT PER SET (round 16 pull-ups: 4 + 3). One number per set, used in
+     place of `reps` for that set; not with per-side counts. */
+  const setReps = !sideReps && Array.isArray(p.setReps) && p.setReps.length === sets
+    ? p.setReps.map(n => Math.max(1, Number(n) || 1)) : null;
   const totalReps = sideReps
     ? sets * dirs * sideReps.reduce((a, b) => a + b, 0)
+    : setReps ? sides * dirs * setReps.reduce((a, b) => a + b, 0)
     : segments * reps;
   return {
-    sets, reps, sides, dirs, tempo, holdSeconds: hold, sideReps,
+    sets, reps, sides, dirs, tempo, holdSeconds: hold, sideReps, setReps,
     repsHigh: p.repsHigh && p.repsHigh > reps ? p.repsHigh : null,
     unit: p.unit || "reps",
     /* "~24", "<=6", "10+" — a marker the coach honours rather than a number to
@@ -259,7 +264,7 @@ export function prescriptionSegments(p) {
         if (p.dirs  > 1) bits.push(`${ORDINAL[dir] || dir} direction`);
         const prev = out[out.length - 1];
         out.push({
-          set, side, dir, sideName, reps: (p.sideReps ? p.sideReps[side - 1] : p.reps),
+          set, side, dir, sideName, reps: (p.sideReps ? p.sideReps[side - 1] : p.setReps ? p.setReps[set - 1] : p.reps),
           label: bits.join(", "),
           // What changed since the last segment decides what the coach says.
           transition: !prev ? null
@@ -332,7 +337,49 @@ export function X(o) {
      move, never inferred from the name, and absent unless it is a real number
      of seconds, so every other move keeps exactly the shape it had. */
   if (Number(o.leadInSeconds) > 0) ex.leadInSeconds = Number(o.leadInSeconds);
+  /* ROUND 16 FIELDS, each absent unless the plan sets it, so every older move
+     keeps exactly the shape it had.
+     - `station` / `stationLabel` / `step`: which station of the day this is
+       ("front", shown small as "Front") and the step 1–5 it was built at.
+     - `change`: seconds of change time after this move, and after its round,
+       in place of the session's rest setting (core stations: 10 s).
+     - `setRest`: seconds between the sets of a counted move or of a timed hold
+       done in sets (pull-ups 10 s, stretch holds 10 s), in place of 5 s.
+     - `timedSets`: a timed move done as N equal holds (3 × 30 s); `work` is
+       the total of the holds.
+     - `remindSecs`: a counted station's length. The coach still counts; a
+       countdown of this length shows beside the count and says "Time" at
+       zero. It never ends the move — she taps Done.
+     - `byRound`: the move of each round, [r1, r2, r3]; null means the station
+       has no move in that round. See exAtRound. */
+  if (o.station) ex.station = o.station;
+  if (o.stationLabel) ex.stationLabel = o.stationLabel;
+  if (Number(o.step) > 0) ex.step = Number(o.step);
+  if (Number.isFinite(Number(o.change)) && o.change != null) ex.change = Number(o.change);
+  if (Number(o.setRest) > 0) ex.setRest = Number(o.setRest);
+  if (Number(o.timedSets) > 1) ex.timedSets = Number(o.timedSets);
+  if (Number(o.remindSecs) > 0) ex.remindSecs = Number(o.remindSecs);
+  if (Array.isArray(o.byRound)) ex.byRound = o.byRound.slice();
+  if (o.tip) ex.tip = o.tip;
+  /* An open-ended timed move ("until tired", up to the clock): Done at any
+     point after the first few seconds is the whole dose, not a ½. */
+  if (o.openEnded) ex.openEnded = true;
   return ex;
+}
+
+/* THE MOVE OF ONE ROUND. A station may name a different move per round
+   (`byRound`, round 16: physio R1/R2/R3, swim jumps, swim shoulder work); every
+   place that walks rounds asks here, with the round of the DAY, so the runner,
+   the ledger, the counts, the estimate, the list and the review all agree on
+   which move a round holds. null = no move this round. A move with no
+   `byRound` is itself in every round (the older `rounds` cap still applies). */
+export function exAtRound(ex, round) {
+  if (!ex) return null;
+  const r = Math.max(1, Number(round) || 1);
+  if (ex.rounds && r > ex.rounds) return null;
+  if (!Array.isArray(ex.byRound) || !ex.byRound.length) return ex;
+  const v = ex.byRound[Math.min(r, ex.byRound.length) - 1];
+  return v === undefined ? ex : v;
 }
 
 /* XP cost of going from level n to n+1 (design curve).
@@ -384,7 +431,8 @@ export function describeDose(p) {
   /* What she counts to in one stretch of work. A range keeps both ends: the
      low number is the one the runner counts (see offerExtraReps), and the high
      one is the offer, so hiding it would make the screen stricter than the plan. */
-  const count = p.sideReps
+  const count = p.setReps ? p.setReps.join(" + ")
+    : p.sideReps
     ? (p.sideNames ? p.sideReps.map((n, i) => n + " " + p.sideNames[i]).join(", ") : p.sideReps.join(" then "))
     : marker === "+"
       ? p.reps + "+"
@@ -396,7 +444,7 @@ export function describeDose(p) {
   /* Sets are deliberately NOT a ring divisor: the coach strip already counts
      them live ("SET 1 OF 2"), and the ring is a fixed circle with room for a
      few characters. They belong in the sentence, not the glance. */
-  if (p.sets  > 1) divisors.push({ kind: "sets",  n: p.sets,  short: "", long: p.sets + " sets" });
+  if (p.sets  > 1 && !p.setReps) divisors.push({ kind: "sets",  n: p.sets,  short: "", long: p.sets + " sets" });
   const totalLow = p.totalReps;
   const totalHigh = p.repsHigh ? p.totalReps + (p.repsHigh - p.reps) * p.segments : null;
   /* A total is worth saying when it is news. "1 rep, 3 sets" totalling
@@ -477,7 +525,11 @@ export function spokenDose(ex) {
     /* A marker is a symbol on screen and a WORD out loud: "at most six" is the
        whole point of writing "<=6", and "six" is a different instruction. */
     const lead = p.approx === "\u2264" ? "at most " : p.approx === "+" ? "at least " : p.approx === "~" ? "about " : "";
-    let said = p.sideReps
+    let said = p.setReps
+      ? `${p.setReps.join(", then ")} ${plural(p.setReps[p.setReps.length - 1], "rep")}`
+      : p.holdSeconds > 0 && p.sets === 1 && p.dirs === 1 && !p.repsHigh && !p.sideReps
+        ? `${lead}${p.reps} ${plural(p.reps, "hold")} of ${p.holdSeconds} seconds`
+      : p.sideReps
       ? (p.sideNames
           ? `${p.sideReps[0]} on the ${p.sideNames[0]} and ${p.sideReps[1]} on the ${p.sideNames[1]}`
           : `${p.sideReps[0]} on the left and ${p.sideReps[1]} on the right`)
@@ -507,7 +559,47 @@ export function spokenDose(ex) {
   }
   const total = Number(ex.work) || 0;
   if (!total) return "";
+  if (ex.timedSets > 1) return `${ex.timedSets} holds of ${sayClock(Math.floor(total / ex.timedSets))}`;
   const secs = ex.eachSide ? Math.floor(total / 2) : total;
   const said = sayClock(secs);
   return ex.eachSide ? `${said} per side` : said;
+}
+
+/* ------------------------------------------------------------
+   STATIONS (round 16). A day lists a station as `{ station: "front", base }`:
+   `base` holds the dose (driver, work, prescription, change, eachSide…), the
+   app's STEPS table holds the five steps of the movement (a proper name per
+   step, the tool/cue tip, what to watch, the fix, what it builds). The move
+   she runs is the step a grown-up set for her. Pure: the caller hands in the
+   table and the step.
+   ------------------------------------------------------------ */
+export function stationMove(steps, key, step, base = {}) {
+  const def = steps && steps[key];
+  if (!def) throw new Error(`Unknown station "${key}"`);
+  const n = Math.max(1, Math.min(def.levels.length, Math.floor(Number(step) || 1)));
+  const lvl = def.levels[n - 1];
+  return X({
+    ...base, ...(lvl.base || {}),
+    name: lvl.name,
+    cue: lvl.cue || def.tip || "",
+    parentWatch: lvl.watch || def.watch || null,
+    fix: lvl.fix || def.fix || null,
+    transfer: lvl.transfer != null ? lvl.transfer : (def.transfer || ""),
+    station: key, stationLabel: def.label, step: n,
+    area: lvl.area || def.area || base.area || null
+  });
+}
+
+/* Every move an entry can turn into — each step of a station, each round of a
+   per-round station — for the dictionary readers (quiz deck, library, form
+   checks). The runner never reads this. */
+export function entryVariants(entry, steps) {
+  if (!entry) return [];
+  if (entry.station) {
+    const def = steps[entry.station];
+    return def.levels.map((_, i) => stationMove(steps, entry.station, i + 1, entry.base));
+  }
+  const out = [entry];
+  (entry.byRound || []).forEach(v => { if (v && v !== entry) out.push(v); });
+  return out;
 }

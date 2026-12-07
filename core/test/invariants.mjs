@@ -182,10 +182,13 @@ same(store.currentStreakOf(store.loadSessions()), 0,
    4. A RESUME MAY NOT RAISE THE LIGHT OR GROW THE PLAN
    ============================================================ */
 
+/* Round 16: red is the warm-up and ONE main round and nothing after it, so a
+   red day with its main round done is finished — there is nothing to resume.
+   It stops part-way through that round instead: one main move done. */
 const redRun = await runSession({ dayKey: "tuesday", light: "red", gateUnlocked: true }, {
   onTick: (ms, sess) => {
     if (sess.phase === "formcheck") { engine.pickClean(); return; }
-    if (sess.roundsCompleted >= 1 && sess.running) engine.endEarly();
+    if (sess.ledger.some(l => l.block === "main" && l.status === "done") && sess.running) engine.endEarly();
   }
 });
 same(redRun.light, "red", "a red day runs red");
@@ -359,7 +362,12 @@ ok(/CACHE_PREFIX/.test(swSrc) && /k\.startsWith\(CACHE_PREFIX\)/.test(swSrc),
 
   const card = tvm.buildTodayVM({ selectedDay: dayKey, expanded: {}, isWide: true }).dayView;
   const owed = engine.planResume(dayKey, "green").circuits.length;
-  ok(/Finish remaining/.test(card.ctaLabel || "") === (owed > 0),
+  // Round 16: today's card offers its training as parts (warm-up, main set),
+  // each with its own Start; the old single button stays for a day without.
+  const offers = card.parts
+    ? card.parts.items.some(i => i.key !== "stretch" && !i.done && !i.closed && i.action)
+    : /Finish remaining/.test(card.ctaLabel || "");
+  ok(offers === (owed > 0),
     "the button offers to finish exactly when the engine has something to run");
 
   /* And the numbers on the same card agree with each other. The header counted

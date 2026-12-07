@@ -19,8 +19,13 @@ ok(engine.tierDroppedRounds(3, 2, 3) === 3, "nor when the last round is the one 
 
 const gatedDay = Object.keys(data.DAYS).find(k =>
   ((data.DAYS[k].blocks || {}).main || []).some(e => e.gate === "valgus"));
-ok(gatedDay, "the plan has a day with a gated jump in its main block: " + gatedDay);
-const gatedMoves = data.DAYS[gatedDay].blocks.main.filter(e => e.gate === "valgus").map(e => e.name);
+/* Round 16 (R3): no move of the plan carries a gate, in either app, and the
+   landing rule is off. The rule above stays proven; a day of jumps simply
+   never asks for a landing grade. */
+const noGate = !gatedDay;
+if (noGate) ok(!sport.FEATURES.landingCheck && !sport.FEATURES.valgusGate,
+  "round 16: no move carries a gate, and the landing rule and the gate are both off");
+const gatedMoves = noGate ? [] : data.DAYS[gatedDay].blocks.main.filter(e => e.gate === "valgus").map(e => e.name);
 
 let landingPrompts = 0, formPrompts = 0;
 const grade = (verdict) => ({
@@ -31,7 +36,13 @@ const grade = (verdict) => ({
   }
 });
 
-if (sport.FEATURES.landingCheck) {
+if (noGate) {
+  const jumpDay = Object.keys(data.DAYS).find(k => !data.DAYS[k].spa);
+  await runSession({ dayKey: jumpDay, light: "green", gateUnlocked: true }, grade("wobbly"));
+  ok(landingPrompts === 0, "no landing grade is asked on " + jumpDay);
+  ok(!("landings" in (engine.sess.savedEntry || {})) || !Object.keys(engine.sess.savedEntry.landings || {}).length,
+     "and no landings are recorded");
+} else if (sport.FEATURES.landingCheck) {
   /* --- every gated jump is graded, and grades are kept per move --- */
   const clean = await runSession({ dayKey: gatedDay, light: "green", gateUnlocked: true }, grade("clean"));
   ok(landingPrompts === gatedMoves.length * 3, "every gated jump in every round asked for a landing grade (" + landingPrompts + " for " + gatedMoves.length + " moves × 3 rounds)");

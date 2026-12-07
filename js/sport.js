@@ -33,6 +33,7 @@ export const STORAGE_KEYS = {
   dayProgress:    "skate_day_progress",
   learning:       "skate_learning_records",
   ladder:         "skate_ladder_rungs",
+  stationSteps:   "skate_station_steps_v1",
   quiz:           "skate_quiz_v1",
   gate:           "skate_gate_state",
   sessions:       "skate_sessions_v2",
@@ -99,9 +100,10 @@ export const COPY = {
 /* Session mechanics that only one sport uses. The landing check after every
    gated jump, and the jump-fatigue tier-drop it feeds, are this app's. */
 export const FEATURES = {
-  landingCheck: true,
-  // Skater Jump, Rotational Jump and Lateral Bound wait behind the gate (D15).
-  valgusGate: true,
+  /* Round 16 (R3 A): no jump gate, no gate card and no landing check — the
+     jump sets end at the first loud or caving landing, which the coach says. */
+  landingCheck: false,
+  valgusGate: false,
   /* No WebP twins shipped yet: the screens ask for the PNGs alone. */
   webp: false
 };

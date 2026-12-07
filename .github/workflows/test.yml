@@ -22,6 +22,14 @@ jobs:
         with:
           node-version: 22
       - run: npm test
+      # Feature check (hz-claude-config, Q10 B): each feature in the FEATURES.md
+      # map whose files changed must name a test that exists and be in the pull
+      # request's impact table.
+      - name: Feature check
+        if: github.event_name == 'pull_request'
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/lxyzh1019-cyber/hz-claude-config/main/central/checks/feature_check.py -o "$RUNNER_TEMP/feature_check.py"
+          python3 "$RUNNER_TEMP/feature_check.py" --base "origin/${{ github.base_ref }}"
       - name: Service-worker version bumped when the shell changed
         if: github.event_name == 'pull_request'
         run: node core/tools/release-check.mjs origin/${{ github.base_ref }}

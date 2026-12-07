@@ -16,8 +16,10 @@
    skipped moves) are still read off the sittings the record carries.
    ============================================================ */
 
+import { STEPS } from "../data.js";
+import { loadStationSteps, STEP_MAX } from "../store.js";
 import { DAYS, WEEK_ORDER, DAY_SHORT, STANDING_RULES, ENGAGEMENT_SYSTEMS, TOP7, PRIZE_POOL, BLOCK_LABEL, BLOCK_ORDER, BODY_ZONES, videoSearchUrl, fmtXp, doseLines } from "../data.js";
-import { redeemedPrizesForReview } from "../store.js";
+import { redeemedPrizesForReview, allPlanMoves } from "../store.js";
 import { ATHLETE_DEFAULT, CSV_FILE_PREFIX, FEATURES } from "../sport.js";
 import { gateUnlocked, GATE_REASON } from "../gate.js";
 import { passkeySupported, hasPasskey } from "../passkey.js";
@@ -275,11 +277,15 @@ export function buildGrownupVM(state) {
       if (!t || !t.stillTight) return;
       const zone = BODY_ZONES.find(b => b.n === t.zone);
       const key = zone ? "z" + zone.n : "m" + move;
-      const cur = tightByKey.get(key) || { label: zone ? zone.label : move, times: 0, extra: 0, sore: 0, last: "" };
-      cur.times += 1;
+      const cur = tightByKey.get(key) || { label: zone ? zone.label : move, times: 0, days: new Set(), extra: 0, sore: 0, last: "" };
       cur.extra += Number(t.extra) || 0;
       if (t.sore) cur.sore += 1;
       const d = s.isoDate ? edmontonISO(new Date(s.isoDate)) : "";
+      /* "Recovery days" are DATES: round 16's Sunday has two moves on one zone
+         (a roller and a stretch for the calves), and counting moves printed
+         "2 recovery days" after one Sunday. */
+      cur.days.add(d || ("row" + cur.days.size));
+      cur.times = cur.days.size;
       if (d > cur.last) cur.last = d;
       tightByKey.set(key, cur);
     });
@@ -467,7 +473,7 @@ export function buildGrownupVM(state) {
   const pauseEvents = events.filter(e => e.type === "pause" && eventInScope(e));
   const exBlock = (() => {
     const map = {};
-    Object.values(DAYS).forEach(day => Object.values(day.blocks || {}).flat().concat(day.prepMenu || []).forEach(ex => { map[ex.name] = ex.block; }));
+    allPlanMoves().forEach(([, ex]) => { map[ex.name] = ex.block; });
     return map;
   })();
   const pauseByBlock = {};
@@ -734,10 +740,8 @@ export function buildGrownupVM(state) {
   }));
 
   const moveMeta = {};
-  Object.values(DAYS).forEach(day => {
-    Object.values(day.blocks || {}).flat().concat(day.prepMenu || []).forEach(ex => {
-      if (ex && ex.name && !moveMeta[ex.name]) moveMeta[ex.name] = ex;
-    });
+  allPlanMoves().filter(([b]) => b !== "recovery" && b !== "morning").forEach(([, ex]) => {
+    if (ex && ex.name && !moveMeta[ex.name]) moveMeta[ex.name] = ex;
   });
 
   /* Priority: what failed last time, then the key moves, then whatever she uses
@@ -806,12 +810,13 @@ export function buildGrownupVM(state) {
   /* ---- library ---- */
   const seen = {};
   const libraryList = [];
-  Object.values(DAYS).forEach(day => {
+  {
     /* Each move keeps the block it is first met in: a day's own blocks, then
-       its prep pair, then its recovery list (the prep moves are built as
-       "main" moves, so the list they sit in names their block). */
-    Object.entries(day.blocks || {}).flatMap(([key, list]) => (list || []).map(ex => [key, ex]))
-      .concat((day.prepMenu || []).map(ex => ["prep", ex]), (day.recovery || []).map(ex => ["recovery", ex]))
+       its prep pair, then its recovery list, then the morning stretch (the prep
+       moves are built as "main" moves, so the list they sit in names their
+       block). Every step of a station and every round of a per-round station
+       is listed. */
+    allPlanMoves()
       .forEach(([block, ex]) => {
       if (!ex || !ex.name || seen[ex.name]) return; seen[ex.name] = true;
       libraryList.push({
@@ -827,10 +832,10 @@ export function buildGrownupVM(state) {
         videoUrl: videoSearchUrl(ex)
       });
     });
-  });
+  }
   /* One fold per block, in the order a day runs them; the first one open.
      Every move is in exactly one group, so the groups add up to the list. */
-  const blockRank = (b) => { const order = [...BLOCK_ORDER, "prep", "recovery"]; const i = order.indexOf(b); return i < 0 ? order.length : i; };
+  const blockRank = (b) => { const order = [...BLOCK_ORDER, "prep", "recovery", "morning"]; const i = order.indexOf(b); return i < 0 ? order.length : i; };
   const libraryGroups = [...new Set(libraryList.map(m => m.block))]
     .sort((a, b) => blockRank(a) - blockRank(b))
     .map((block, i) => {
@@ -860,6 +865,18 @@ export function buildGrownupVM(state) {
   const gate = loadGate();
   const rungs = loadLadderRungs();
   const ladderRows = TOP7.map(name => ({ name, level: rungs[name] || 1 }));
+  /* Station steps (round 16): each movement's step 1–5, set here and only
+     here; her asks from the finish screen wait on the row they name. */
+  const stepStore = loadStationSteps();
+  const kidName = settings.athleteName || ATHLETE_DEFAULT;
+  const stepRows = Object.keys(STEPS).map(key => {
+    const level = Math.max(1, Math.min(STEP_MAX, Number(stepStore.levels[key]) || 1));
+    const asked = !!stepStore.asks[key] && level < STEP_MAX;
+    return { key, label: STEPS[key].label, level,
+      name: (STEPS[key].levels[level - 1] || {}).name || STEPS[key].label,
+      ask: asked ? kidName + " asks: level " + level + " → " + (level + 1) : "" };
+  });
+  const stepAsks = stepRows.filter(r => r.ask).length;
   const tracker = loadTracker();
   const trackerWeek = getCurrentTrackerWeek();
   const prFields = WEEK_ORDER.filter(k => DAYS[k].prSentinel).map(k => ({
@@ -1001,7 +1018,7 @@ export function buildGrownupVM(state) {
           + (gate.unlocked ? "" : " — a week counts when " + GATE_MOVE + " has at least " + GATE_LANDINGS_PER_WEEK
              + " graded landings, all clean, and a grown-up hasn't flagged it.");
       })(),
-      ladderRows, trackerWeek, tracker, prFields,
+      ladderRows, stepRows, stepAsks, trackerWeek, tracker, prFields,
       engagement, engagementSystems: ENGAGEMENT_SYSTEMS
     }
   };

@@ -469,3 +469,6 @@ Tests changed to the new rules: session.mjs (side guard, early rest tap), action
 
 ## Round 2026-11-04 — Prize pick lock (shared core)
 Plan and the week side check live in the swim record (Swimming-Dryland-Timer WORKING_RECORD.md, Round 2026-11-04). Same `core/` change here on branch `claude/sides-prize-lock`; sw.js v32 → v33. No skate move data changed.
+
+## Round 2026-12-07 — Home plan round 16 (PR 1, shared core)
+Plan, decisions, problem · fix · proof table and the regression table live in the swim record (Swimming-Dryland-Timer WORKING_RECORD.md, Round 2026-12-07). Same `core/` here on branch `claude/r16-plan`; sw.js v33 → v34. Skate-only: round 16 week in `js/data.js` (skate transfers, Turn Jumps, Pull-Ups 3 + 3, Calf 5 each leg, physio by round: Wall Knee Press → Airplane → Band Toe Walk), Sunday "Rope + Foam Roll — Recovery Only" (rope 3 rounds, up to 4 min, 2 min rest; estimate 38.4 min against the plan's 37), jump gate and landing check off (R3 A, `js/sport.js`).

@@ -111,9 +111,13 @@ export function speak(msg) {
   speech.speak(createCoachUtterance(msg));
 }
 
+// True when the line went out (or the voice is off, so there is nothing to
+// wait for); false when the coach was busy and the caller may try again.
 export function speakIfIdle(msg) {
-  if (!voiceOn() || speech.speaking || speech.pending) return;
+  if (!voiceOn()) return true;
+  if (speech.speaking || speech.pending) return false;
   speak(msg);
+  return true;
 }
 
 export function interruptSpeech(msg) {

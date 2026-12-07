@@ -1,7 +1,8 @@
 /* ============================================================
-   2026.2 CONTENT MODEL — workout data, overload, and static tables.
-   Each training day = Warm-up → Coordination → Main (Traffic-Light
-   rounds) → Finisher → Skate-Skill. Sunday = Spa (recovery only).
+   CONTENT MODEL — workout data, overload, and static tables.
+   Round 16 (Dec 2026): each training day = Warm-up (2 rounds) → Main set
+   (Traffic-Light rounds); a morning stretch card Mon–Sat; Sunday = Spa
+   (recovery only). See the ROUND 16 HOME PLAN section below.
    Plan content is the Jenn Skating Dryland 2026.2 (v10) plan on the
    Splash-style engine: GO always runs the day's main workout.
    ============================================================ */
@@ -256,9 +257,12 @@ export function videoSearchUrl(ex) {
    one prepares the body, the other is technique work at almost no load. The
    same policy as the swim app's, block for block. */
 export const LIGHT_SESSION_POLICY = {
-  green:    { mainRounds: 3, blocks: ["warmup", "coordination", "main", "prep", "finisher", "skateskill"] },
-  yellow:   { mainRounds: 2, blocks: ["warmup", "coordination", "main", "skateskill"] },
-  red:      { mainRounds: 1, blocks: ["warmup", "main", "skateskill"] },
+  // Round 16 (P5): every light runs the warm-up and the main set; the light
+  // only sets the main rounds. Coordination, prep, finisher and skill blocks
+  // left the weekday plan.
+  green:    { mainRounds: 3, blocks: ["warmup", "main"] },
+  yellow:   { mainRounds: 2, blocks: ["warmup", "main"] },
+  red:      { mainRounds: 1, blocks: ["warmup", "main"] },
   recovery: { mainRounds: 0, blocks: ["recovery"] }
 };
 
@@ -318,93 +322,6 @@ export const BREATH_SAY =
 export const REFLECT_WELL = ["Quiet landings", "Strong holds", "Clean edges", "Staying focused"];
 export const REFLECT_NEXT = ["Slow down", "Stand taller", "Knee over toe", "Keep core tight"];
 
-/* Shared finisher + skate-skill block builders */
-const FINISHER = () => [
-  X({ name: "Copenhagen Plank", block: "finisher", driver: "time", work: 35, eachSide: true,
-      dose: "15–20s/side", reset: "Switch sides only.",
-      cue: "Inner thigh working hard — edge control, not just hanging.",
-      skateTransfer: "Edge / adductor control", searchableName: "copenhagen plank adductor" })
-];
-
-/* Skating-Skill block = Axis Micro + Spin Board (+ landing work).
-   A = Spin/Push days (Tue/Fri); B = Single-Leg days (Mon/Thu); SAT = power days. */
-const SKATESKILL_A = () => [
-  X({ name: "Axis Micro", block: "skateskill", driver: "time", work: 60, dose: "60s", note: "about 2 min in all — 4 self-checks out loud",
-      reset: "Crown over the skating foot.",
-      cue: "Mirror balance + arm carriage. Run the 4 self-checks OUT LOUD: stacked? leaned right? quiet checkout? holding without gripping?",
-      skateTransfer: "Axis / alignment", searchableName: "figure skating off ice balance and posture" }),
-  X({ name: "Spin Board Backspin Hold", prescription: { sets: 3, reps: 10, approx: "+", unit: "rotations" }, block: "skateskill", driver: "reps",
-      reset: "Crown up, free leg checked.",
-      cue: "Backward one-foot / scratch spin on the board. You can't change feet on the board. Dizzy >30–45s → STOP.",
-      skateTransfer: "Backspin position", searchableName: "off-ice spinner backward scratch spin" }),
-  X({ name: "Spin Board Layback Hold", block: "skateskill", driver: "time", work: 40, dose: "40s", note: "build 10s, then 15s, then 20s — twice",
-      reset: "Upright first, then small layback.",
-      cue: "Train the upright hold; add a small layback line. Keep the on-ramp progressing.",
-      skateTransfer: "Layback line", searchableName: "off-ice spinner upright spin" }),
-  X({ name: "Turn-and-Stick Single-Leg Landing", prescription: { sets: 2, reps: 5, sides: 2, approx: "\u2264" }, block: "skateskill", driver: "reps",
-      gate: "valgus", reset: "Crown up, free leg checked.",
-      cue: "¼/½ turn, land on ONE foot, freeze 2s.",
-      parentWatch: "Left knee caves inward / can't freeze", fix: "Reduce the turn.",
-      skateTransfer: "Single-leg rotational landing", searchableName: "off-ice jump landing position hold one foot" })
-];
-const SKATESKILL_B = () => [
-  X({ name: "Active Split Slide", block: "skateskill", driver: "time", work: 60, eachSide: true, dose: "30s/side", note: "about 3 slides of 20–30s each side",
-      reset: "Own end-range only.",
-      cue: "Slide to YOUR end-range — hips square. Never passive over-split or partner-pressed. Post-session only.",
-      parentWatch: "Pelvis twists or pain", fix: "Back off the range.",
-      skateTransfer: "Spiral / split line", searchableName: "active split flexibility drill" }),
-  X({ name: "Active Hamstring Lengthening", prescription: { reps: 5, sides: 2, holdSeconds: 3 }, block: "skateskill", driver: "reps", repsDetail: "5×3s/side", dose: "5×3s/side",
-      reset: "Supine, raise the leg.",
-      cue: "Hold the leg up with your OWN quad/hip-flexor — no hands pulling.",
-      skateTransfer: "Active flexibility", searchableName: "active straight leg raise hamstring" }),
-  X({ name: "Half-Kneeling Hip-Flexor Hold", block: "skateskill", driver: "time", work: 60, eachSide: true, dose: "30s/side",
-      reset: "Tuck your tail under, stand tall.",
-      cue: "Tuck the pelvis, stay tall — serves spiral + layback line.",
-      skateTransfer: "Hip-flexor length", searchableName: "half kneeling hip flexor stretch" }),
-  X({ name: "Axis Micro", block: "skateskill", driver: "time", work: 40, dose: "40s", note: "4 self-checks, then a short layback",
-      reset: "Crown over the skating foot.",
-      cue: "Self-checks KEPT on split days (the drift instrument). 4 yes/no out loud. Add a short layback hold on-ramp ×2.",
-      skateTransfer: "Axis / alignment", searchableName: "figure skating off ice balance and posture" })
-];
-const SKATESKILL_SAT = () => [
-  X({ name: "Axis Micro", block: "skateskill", driver: "time", work: 60, dose: "60s", note: "about 3 min in all — 4 self-checks out loud",
-      reset: "Crown over the skating foot.",
-      cue: "Short mirror Axis Micro + 4 self-checks out loud.",
-      skateTransfer: "Axis / alignment", searchableName: "figure skating off ice balance and posture" }),
-  X({ name: "Active Split Slide", block: "skateskill", driver: "time", work: 40, eachSide: true, dose: "20s/side", note: "2 slides of 20s each side",
-      reset: "Own end-range only.",
-      cue: "Cooldown flexibility — active end-range, post-session only.",
-      skateTransfer: "Spiral / split line", searchableName: "active split flexibility drill" })
-];
-
-const SCAP_HANG = () => [
-  X({ name: "Scap Pull-Up + Dead Hang", leadInSeconds: 5, block: "skateskill", driver: "time", work: 30, dose: "30s",
-      reset: "Hang tall, shoulders ready.", cue: "Shoulders slide DOWN, then let your body hang long.",
-      skateTransfer: "Shoulder control / decompression", searchableName: "scapular pull up dead hang" })
-];
-
-/* Shared prep pairs (inserted after the Main block when present). */
-const PREP_LANDING = () => [
-  X({ name: "Monster Walk", prescription: { sets: 2, reps: 8, dirs: 2 }, block: "main", driver: "reps", repsDetail: "8 steps/dir ×2", dose: "8 steps/dir ×2",
-      cue: "Band tension on, knees pushed OUT over the toes — guard the landing knee.",
-      parentWatch: "Knees collapse inward", fix: "Smaller steps, keep tension.",
-      skateTransfer: "Landing-knee control", searchableName: "monster walk lateral band walk" }),
-  X({ name: "Side Plank Reach", block: "main", driver: "time", work: 40, eachSide: true, dose: "20s/side",
-      cue: "Hips stacked and lifted, reach under and back.",
-      parentWatch: "Hip drops", fix: "Lift the hip, shorten the reach.",
-      skateTransfer: "Anti-side-bend / axis" })
-];
-const PREP_SHOULDER = () => [
-  X({ name: "Band External Rotation", block: "main", driver: "reps", repsDetail: "12/side", dose: "12/side",
-      cue: "Elbow pinned to the side, rotate slow.",
-      parentWatch: "Elbow drifts off the ribs", fix: "Pin the elbow, slow down.",
-      skateTransfer: "Shoulder durability" }),
-  X({ name: "Side-Lying ER", block: "main", driver: "reps", repsDetail: "10/side", dose: "10/side",
-      cue: "Second cuff angle — light, slow.",
-      parentWatch: "Rushing / too heavy", fix: "Lighter, slower.",
-      skateTransfer: "Shoulder durability" })
-];
-
 /* Coach-handoff + landing-fork notes shown on the skate-skill brief. */
 export const COACH_HANDOFF = "Jump TIMING is an ICE skill — hand the coach: on-ice rotation timing, entry edges, and checkout under speed. Land builds the parts (landing leg, air position, spin posture); the ice assembles the timing.";
 export const BREATH_DECISION = "Landing = land and FREEZE, knee over toe — never ride out a wobble to save the rep. A landing you can't hold for 2 seconds doesn't count. Coach preference overrides this.";
@@ -412,356 +329,271 @@ export const BREATH_DECISION = "Landing = land and FREEZE, knee over toe — nev
 /* Intent words picked AFTER Round 1 (targets what R1 revealed). */
 export const INTENT_WORDS = ["SHARP", "LOCK", "DRIVE", "HOLD", "PULL"];
 
+/* ============================================================
+   ROUND 16 HOME PLAN (approved 2026-12-06, built 2026-12-07).
+   Each training day = Warm-up (3 moves × 2 rounds) → Main set (one power
+   station + 5 core stations × the light's rounds, 40 s work, 10 s change).
+   The morning stretch is its own card (MORNING). Sunday = recovery only.
+   A station names its five steps in STEPS; a grown-up sets her step, and the
+   session runs that step (warm-up round 1 one step lower).
+   ============================================================ */
+export const WARMUP_ROUNDS = 2;
+export const STATION_CHANGE = 10;   // seconds after every main-set station, and between rounds
+
+/* A day lists a station by key; `base` is the dose, the same at every step. */
+const ST = (station, base) => ({ station, base });
+/* A station whose move changes per round: the first round's move stands for
+   the station, `byRound` holds each round's move (null = none that round). */
+const XR = (first, rounds) => X({ ...first, byRound: rounds.map(o => o ? X(o) : null) });
+
+export const STEPS = {
+  skips: { label: "Skips", tip: "Knee to hip height, foot under the hip",
+    watch: "Knee below the hip, or the foot lands in front of the hip", fix: "Slow down to a march, then skip again",
+    transfer: "Quick, light feet for stroking and footwork",
+    levels: [{ name: "A-March" }, { name: "A-Skip" }, { name: "B-March" }, { name: "B-Skip" }, { name: "Fast A-Skip and B-Skip" }] },
+  side: { label: "Side moves", tip: "Chest forward, hips turn",
+    watch: "Chest turns sideways or the feet tangle", fix: "Go one step down and slower",
+    transfer: "Hip turn for crossovers and footwork",
+    levels: [{ name: "Side Shuffle" }, { name: "Slow Carioca" }, { name: "Fast Carioca" }, { name: "Crossover Skip" }, { name: "Side Bound and Stick" }] },
+  ninety: { label: "90-90 switch", tip: "Tall chest, knees drop together", area: 7,
+    watch: "Hands push off the floor or the chest falls back", fix: "Hands down until the chest stays tall",
+    transfer: "Free hips for spirals and spins",
+    levels: [{ name: "90/90 Hip Switch, Hands Down" }, { name: "90/90 Hip Switch, No Hands" },
+      { name: "90/90 Hip Switch, Lean Forward" }, { name: "90/90 Switch, Lift the Back Knee" },
+      { name: "90/90 Switch to Stand, No Hands" }] },
+  lunge: { label: "Side lunge", tip: "Heel down, knee over the 2nd toe", area: 7,
+    watch: "Heel lifts or the knee falls in past the toes", fix: "Smaller step; hold the box again",
+    transfer: "Deep, safe knees for edges and landings",
+    levels: [{ name: "Side Lunge Holding a Box" }, { name: "Side Lunge" }, { name: "Side Lunge with 2-s Pause" },
+      { name: "Cossack Squat" }, { name: "Cossack Squat with Twist Reach" }] },
+  balance: { label: "One-leg balance", tip: "Arch lifted", area: 10,
+    watch: "The arch drops or the foot rolls in", fix: "Eyes open; go one step down",
+    transfer: "A steady skating foot",
+    levels: [{ name: "Single-Leg Balance, Eyes Open" }, { name: "Single-Leg Balance, Eyes Closed" },
+      { name: "Single-Leg Balance, Head Turns" }, { name: "Single-Leg Balance on a Cushion" },
+      { name: "Single-Leg Balance in Landing Position" }] },
+  landings: { label: "Landings", tip: "Quiet; hold 2 s", area: 4,
+    watch: "Loud landing or the knees cave in", fix: "Lower box; land softer",
+    transfer: "Soft, strong jump landings",
+    levels: [{ name: "Drop Landing from 20 cm" }, { name: "Drop Landing from 30 cm" }, { name: "Single-Leg Drop Landing" },
+      { name: "Drop Landing and Bounce" }, { name: "Drop Landing with ¼ Turn" }] },
+  pogo: { label: "Pogo hops", tip: "Stiff ankle, quick off the floor", area: 10,
+    watch: "Heels touch down or the ankles go soft", fix: "Fewer hops, stiffer ankles",
+    transfer: "Springy ankles for take-offs",
+    levels: [{ name: "Pogo Hops in Place" }, { name: "Forward Pogo Hops" }, { name: "Pogo Hops with Turns" },
+      { name: "Pogo Hops with a ¼ Turn" }, { name: "Single-Leg Pogo Hops" }] },
+  front: { label: "Front", tip: "Paper under the low back; ball must not drop", area: 6,
+    watch: "The low back lifts off the paper or the ball drops", fix: "Go one step down; reach slower",
+    transfer: "A tight middle in the air",
+    levels: [{ name: "Dead Bug Ball Squeeze Hold" }, { name: "Dead Bug Single-Arm Reach" },
+      { name: "Dead Bug Reach with 0.5 L Bottle" }, { name: "Dead Bug, 1 L Bottle Overhead, Legs Take Turns" },
+      { name: "Hollow Hold, Ball Between the Feet, Bottle Hugged to the Chest" }] },
+  sideplank: { label: "Side", tip: "Bottle on the top hip must not fall", area: 6,
+    watch: "Hips sag or the bottle falls", fix: "Knees down; shorter hold",
+    transfer: "A straight axis in spins and jumps",
+    levels: [{ name: "Side Plank on the Knees" }, { name: "Side Plank" }, { name: "Side Plank with Band, Top-Leg Lift" },
+      { name: "Side Plank, Top Hand Holds a Bottle Up" }, { name: "Short Copenhagen Plank" }] },
+  twist: { label: "Twist", tip: "Hands stay on the tape line", area: 6,
+    watch: "The hands drift off the tape line", fix: "Step closer to the anchor for less pull",
+    transfer: "A quiet upper body in spins",
+    levels: [{ name: "Half-Kneeling Pallof Press" }, { name: "Standing Pallof Press" }, { name: "Pallof Press, Out then Up" },
+      { name: "Spin-Position Holds with Band: Upright, Sit, Camel" }, { name: "Pallof Press in Landing Position" }] },
+  hip: { label: "Hip", tip: "Band above the knees stays tight; then a bottle on the hip", area: 13,
+    watch: "The band goes slack (knees fall in) or the hips drop", fix: "Both feet down; shorter hold",
+    transfer: "Strong hips for take-offs and landings",
+    levels: [{ name: "Glute Bridge Hold" }, { name: "Glute Bridge March" },
+      { name: "Single-Leg Glute Bridge", base: { eachSide: true } },
+      { name: "Single-Leg Bridge, Feet on a Step", base: { eachSide: true } },
+      { name: "Single-Leg Hip Thrust, Shoulders on the Couch, 2-s Hold", base: { eachSide: true } }] },
+  back: { label: "Back", tip: "Small ball between the ankles must not drop", area: 11,
+    watch: "The ball drops or the neck cranks up", fix: "Arms by the sides; smaller lift",
+    transfer: "A long back for spirals and laybacks",
+    levels: [{ name: "Prone Hold, Arms by Sides with Bottles" }, { name: "Prone Y Raise" }, { name: "Prone Streamline Hold" },
+      { name: "Prone Streamline Hold with Small Kicks" }, { name: "Standing Spiral" }] }
+};
+
+/* ---- warm-up (3 moves × 2 rounds; dose the same at every step) ---- */
+const W = {
+  skips:    ST("skips",    { block: "warmup", driver: "time", work: 30, dose: "10 m there and back" }),
+  side:     ST("side",     { block: "warmup", driver: "time", work: 30, dose: "10 m each way" }),
+  ninety:   ST("ninety",   { block: "warmup", driver: "reps", prescription: { reps: 6, sides: 2 }, dose: "6 each way" }),
+  lunge:    ST("lunge",    { block: "warmup", driver: "reps", prescription: { reps: 4, sides: 2 }, dose: "4 each side" }),
+  balance:  ST("balance",  { block: "warmup", driver: "time", work: 30, eachSide: true, dose: "15 s each leg" }),
+  landings: ST("landings", { block: "warmup", driver: "reps", prescription: { reps: 5, holdSeconds: 2 }, dose: "5, hold 2 s" }),
+  pogo:     ST("pogo",     { block: "warmup", driver: "reps", prescription: { reps: 10, secondsPerRep: 1 }, dose: "10" })
+};
+
+/* ---- main set: core stations, 40 s work, 10 s change ---- */
+const core = (key, extra = {}) => ST(key, { block: "main", driver: "time", work: 40, dose: "40 s", change: STATION_CHANGE, ...extra });
+const C = {
+  front: core("front"),
+  side: core("sideplank", { eachSide: true, dose: "20 s each side" }),
+  twist: core("twist", { eachSide: true, dose: "20 s each side" }),
+  hip: core("hip"),
+  back: core("back")
+};
+
+/* ---- power stations (counted; a reminder clock of the station's length) ---- */
+const PULL = X({ name: "Pull-Ups", block: "main", driver: "reps", leadInSeconds: 5, setup: true,
+  prescription: { sets: 2, reps: 3, setReps: [3, 3] }, setRest: 10, remindSecs: 40, change: STATION_CHANGE,
+  dose: "3 + 3, 10 s between (best 6)",
+  cue: "Full hang to chin over the bar; clean reps only.",
+  parentWatch: "Kicking, swinging or half reps", fix: "Count clean reps only; rest, then set 2",
+  transfer: "Strong arms and back for lifts and jump arms" });
+const CALF = X({ name: "Slow Single-Leg Calf Raise with a Backpack", block: "main", driver: "reps",
+  prescription: { reps: 5, sides: 2, sideWord: "leg", tempo: [3, 3, 1] }, tempoWords: ["Up", "Hold", "Down"],
+  remindSecs: 70, change: STATION_CHANGE, dose: "5 each leg · up 3 s, hold 3 s, down", area: 15,
+  cue: "Up 3, hold 3, then down — on one leg.",
+  parentWatch: "The heel drops fast or the ankle rolls out", fix: "Hand on the wall; lighter backpack",
+  transfer: "Strong ankles for take-offs and landings" });
+const NORDIC = X({ name: "Nordic Lower", block: "main", driver: "reps",
+  prescription: { reps: 3, tempo: [5, 0, 3] }, tempoWords: ["Lower", "Hold", "Back up"],
+  remindSecs: 40, change: STATION_CHANGE, dose: "3 slow lowers", area: 14,
+  cue: "Lower slow in one straight line; catch with your hands.",
+  parentWatch: "The hips bend before the lower", fix: "Shorter lower; push back up with the hands",
+  transfer: "Strong hamstrings guard the knees" });
+const JUMPS = X({ name: "Turn Jumps", block: "main", driver: "time", work: 20, change: 0,
+  dose: "20 s, full effort", area: 4,
+  cue: "Jump, turn in the air, land quiet and hold.",
+  parentWatch: "A loud landing or the knees cave in", fix: "Stop the set at the first loud or caving landing",
+  transfer: "Jump height and clean landings" });
+
+/* ---- physio station: one full set a round, a different move each round ---- */
+const PHYSIO_R1_O = ({ name: "Wall Knee Press", block: "main", driver: "reps",
+  prescription: { reps: 5, sides: 2, holdSeconds: 10 }, change: STATION_CHANGE, dose: "5 × 10 s each side", area: 4,
+  note: "side to the wall",
+  cue: "Side to the wall; push the knee out into the wall.",
+  parentWatch: "The hips turn or the knee drops in", fix: "Push lighter; stand taller",
+  transfer: "Knees that track over the toes on landings" });
+const PHYSIO_R2_O = ({ name: "Airplane", block: "main", driver: "reps",
+  prescription: { reps: 5, sides: 2, sideWord: "leg", holdSeconds: 10 }, change: STATION_CHANGE, dose: "5 × 10 s each leg", area: 13,
+  note: "one-leg hip hinge, arms out",
+  cue: "Hinge on one leg, arms out; hips level.",
+  parentWatch: "The hips tip open or the knee caves in", fix: "Smaller hinge; hand on a wall",
+  transfer: "Hip control on the landing leg" });
+const PHYSIO_R3_O = ({ name: "Band Toe Walk to the Side", block: "main", driver: "reps", setup: true,
+  prescription: { reps: 20, unit: "steps", secondsPerRep: 1.5 }, change: STATION_CHANGE, dose: "20 steps", area: 10,
+  note: "band above the ankles",
+  cue: "Band above the ankles; small steps, toes forward.",
+  parentWatch: "The toes turn out or the band goes slack", fix: "Smaller steps; keep the band tight",
+  transfer: "Stable ankles and hips for edges" });
+const PHYSIO = XR(PHYSIO_R1_O, [PHYSIO_R1_O, PHYSIO_R2_O, PHYSIO_R3_O]);
+
+/* ---- the morning stretch (Mon–Sat, about 13 min) ---- */
+const M = (o) => X({ block: "morning", driver: "time", ...o });
+export const MORNING = [
+  M({ name: "Warm Up: March or Jumping Jacks", work: 60, dose: "60 s", cue: "Get warm before you stretch." }),
+  M({ name: "Front Split, Left Leg Front", work: 90, timedSets: 3, setRest: 10, dose: "3 × 30 s, 10 s rest", area: 14,
+      cue: "Blocks under the hips; stay at a 6–7 out of 10." }),
+  M({ name: "Front Split, Right Leg Front", work: 90, timedSets: 3, setRest: 10, dose: "3 × 30 s, 10 s rest", area: 14,
+      cue: "Blocks under the hips; stay at a 6–7 out of 10." }),
+  M({ name: "Middle Split", work: 90, timedSets: 3, setRest: 10, dose: "3 × 30 s, 10 s rest", area: 7,
+      cue: "Blocks under the hips; stay at a 6–7 out of 10." }),
+  M({ name: "Frog Stretch", work: 70, dose: "70 s", area: 7, cue: "Knees on the tape line." }),
+  M({ name: "Kneeling Backbend", work: 70, dose: "70 s", area: 11, cue: "Hips over the knees; open the chest slowly." }),
+  M({ name: "Kneeling Lat Stretch on a Bench", work: 60, dose: "60 s", area: 11, cue: "Bottle in the hands, arms in one line." }),
+  M({ name: "Doorway Chest Stretch", work: 60, eachSide: true, dose: "30 s each side", area: 5, cue: "Elbow on the tape mark." }),
+  M({ name: "Upper-Back Extension over a Foam Roller", work: 60, dose: "60 s", area: 11, cue: "Hips stay down." })
+];
+export const MORNING_RULES = [
+  "No pressing by a parent.",
+  "Mornings feel tighter — that is normal.",
+  "Take one block away after 2 easy days.",
+  "Hold length: 3 × 30 s → 2 × 45 s → 1 × 90 s, same total."
+];
+
+const DAY = (o) => ({ defaultLight: "green", ...o });
 export const DAYS = {
-  monday: {
-    title: "Single-Leg + Axis",
-    subtitle: "PM · ice day · keep light, ice carries the jump load",
-    badge: "MON",
-    theme: "Single-Leg + Axis",
-    tag: "SINGLE-LEG + AXIS",
-    mantra: "Crown up. Land and freeze.",
-    iceLoad: "pm",
-    defaultLight: "green",
-    timeLo: 22, timeHi: 28,
-    equipment: ["Low step", "Mat", "Mirror", "Pull-up bar", "Mini band"],
-    prSentinel: "Layback hold — longest clean seconds",
-    blocks: {
-      warmup: [
-        X({ name: "Jump Rope", block: "warmup", driver: "time", work: 75, dose: "60–90s", cue: "Off the toes, quiet, tall." }),
-        X({ name: "Cat-Camel", block: "warmup", driver: "reps", repsDetail: "8 cycles", dose: "8 cycles", cue: "Move segment by segment." }),
-        X({ name: "Half-Kneeling Ankle Rock", prescription: { reps: 8, sides: 2, sideReps: [8, 10], sideNames: ["left", "right"] }, block: "warmup", driver: "reps", note: "the right ankle is the stiffer one", cue: "Heel nailed down — both ankles, right a touch deeper." }),
-        X({ name: "Leg Swings", block: "warmup", driver: "reps", prescription: { reps: 8, sides: 2, dirs: 2, sideWord: "leg" }, cue: "Relaxed, build range." })
-      ],
-      coordination: [
-        X({ name: "A-March", block: "coordination", driver: "time", work: 60, dose: "60s", note: "about 10 m", cue: "Knee up, toe up, foot down under hip." }),
-        X({ name: "A-Skip", block: "coordination", driver: "time", work: 60, dose: "60s", note: "about 10 m", cue: "Same pattern with rhythm." }),
-        X({ name: "Lateral Shuffle → Stick", block: "coordination", driver: "time", work: 60, eachSide: true, dose: "30s/side", note: "about 8 m each way", cue: "Low, stop dead each end." })
-      ],
-      main: [
-        X({ name: "Eccentric Step-Down", prescription: { reps: 5, sides: 2, tempo: [4, 0, 1] }, block: "main", driver: "reps", gate: "valgus", faultAnchor: true,
-            reset: "Slow lower, knee over toe.", cue: "Slow lower, knee over toe.",
-            parentWatch: "Left knee caves inward", fix: "Shorter range.",
-            skateTransfer: "Landing-leg control", searchableName: "single leg eccentric step down" }),
-        X({ name: "SL-RDL", prescription: { reps: 6, sides: 2 }, note: "right leg is the emphasis", block: "main", driver: "reps", repsDetail: "6/side", dose: "6/side",
-            reset: "Hinge, flat back.", cue: "Hinge from the hip, flat back, R-side quality.",
-            parentWatch: "Back rounds", fix: "Reduce range.",
-            skateTransfer: "Hip hinge / posterior", searchableName: "single leg romanian deadlift bodyweight" }),
-        X({ name: "Dead Bug", block: "main", driver: "reps", repsDetail: "8/side", dose: "8/side", faultAnchor: true,
-            reset: "Back flat, exhale on extend.", cue: "Exhale as limbs extend, low back glued.",
-            parentWatch: "Low back lifts off floor", fix: "Smaller range.",
-            skateTransfer: "Anti-extension core", searchableName: "dead bug core exercise" }),
-        X({ name: "Bird Dog", prescription: { reps: 8, sides: 2 }, block: "main", driver: "reps", repsDetail: "8/side", dose: "8/side",
-            reset: "Thoracic-led, length not crunch.", cue: "Reach long, no low-back arch.",
-            parentWatch: "Low-back arches", fix: "Reset, lead from the upper back.",
-            skateTransfer: "Posterior body line", searchableName: "bird dog exercise" })
-      ],
-      finisher: FINISHER(),
-      skateskill: [...SKATESKILL_B(), ...SCAP_HANG()]
-    },
-    prepMenu: PREP_LANDING()
-  },
-
-  tuesday: {
-    title: "Spin + Push/Carry",
-    subtitle: "PM · ice day · skill + accessory, low CNS",
-    badge: "TUE",
-    theme: "Spin + Push/Carry",
-    tag: "SPIN + PUSH/CARRY",
-    mantra: "Quiet spins. Strong shoulders.",
-    iceLoad: "pm",
-    defaultLight: "green",
-    timeLo: 20, timeHi: 26,
-    equipment: ["Spinner board", "Resistance band", "Light weight", "Mat", "Mirror"],
-    prSentinel: "Clean push-ups",
-    blocks: {
-      warmup: [
-        X({ name: "Band Pass-Through", block: "warmup", driver: "reps", repsDetail: "8–10", dose: "8–10", cue: "Wide, no shrug." }),
-        X({ name: "Wall Slides", block: "warmup", driver: "reps", repsDetail: "8", dose: "8", cue: "Back on wall, ribs down." }),
-        X({ name: "90/90 Hip Switch", block: "warmup", driver: "reps", repsDetail: "6/side", dose: "6/side", cue: "Knees lead." }),
-        X({ name: "Half-Kneeling Ankle Rock", prescription: { reps: 8, sides: 2, sideReps: [8, 10], sideNames: ["left", "right"] }, block: "warmup", driver: "reps", note: "the right ankle is the stiffer one", cue: "Heel down, both sides, right deeper." })
-      ],
-      coordination: [
-        X({ name: "Carioca", block: "coordination", driver: "time", work: 60, eachSide: true, dose: "30s/side", note: "about 10 m each way", cue: "Hip over hip — trunk-hip separation." }),
-        X({ name: "A-Skip", block: "coordination", driver: "time", work: 60, dose: "60s", note: "about 10 m", cue: "Rhythm, light." }),
-        X({ name: "Skip for Height", block: "coordination", driver: "time", work: 60, dose: "60s", note: "about 8 m", cue: "Drive knee + opposite arm." })
-      ],
-      main: [
-        X({ name: "Push-up", prescription: { reps: 5, repsHigh: 8 }, note: "hands on an incline if needed", block: "main", driver: "reps", repsDetail: "5–8", dose: "5–8",
-            reset: "Ribs down, full range.", cue: "Ribs down, full range.",
-            parentWatch: "Hips sag", fix: "Incline higher.",
-            skateTransfer: "Pressing strength", searchableName: "push up progression incline" }),
-        X({ name: "Suitcase Carry", block: "main", driver: "time", work: 40, eachSide: true, dose: "20s/side",
-            reset: "Stand tall, one weight.", cue: "Don't side-bend — resist the lean right.",
-            parentWatch: "Trunk tilts toward the weight", fix: "Lighter load.",
-            skateTransfer: "Anti-lateral / axis", searchableName: "suitcase carry anti lateral core" }),
-        X({ name: "Pallof Press", prescription: { reps: 12, sides: 2, holdSeconds: 2 }, block: "main", driver: "reps", repsDetail: "12/side", dose: "12/side",
-            reset: "Hips square.", cue: "Press out, resist the rotation.",
-            parentWatch: "Hip rotates", fix: "Wider stance.",
-            skateTransfer: "Anti-rotation core", searchableName: "pallof press band" }),
-        X({ name: "Glute Bridge", prescription: { reps: 12, holdSeconds: 2 }, block: "main", driver: "reps", repsDetail: "12", dose: "12",
-            reset: "Squeeze the top.", cue: "Squeeze top, don't arch.",
-            parentWatch: "Low-back arch", fix: "Reduce range.",
-            skateTransfer: "Hip extension power", searchableName: "glute bridge exercise" })
-      ],
-      finisher: [],
-      skateskill: SKATESKILL_A()
-    },
-    prepMenu: PREP_SHOULDER()
-  },
-
-  wednesday: {
-    title: "POWER A — Jump + Pull + Drive",
-    subtitle: "AM · NO ice · the real power day",
-    badge: "WED",
-    theme: "Jump + Pull + Drive",
-    tag: "POWER A",
-    mantra: "I am SHARP. I am STRONG. I can SKATE THIS.",
-    iceLoad: "none",
-    defaultLight: "green",
-    timeLo: 30, timeHi: 35,
-    equipment: ["Plyo box", "Pull-up bar", "Resistance band", "Mat"],
-    prSentinel: "Pull-up clean reps (after 3 eccentric)",
-    blocks: {
-      warmup: [
-        X({ name: "Jump Rope", block: "warmup", driver: "time", work: 90, dose: "90s", cue: "Reactive, quiet." }),
-        X({ name: "Calf Raise", prescription: { reps: 12 }, note: "full range — heel below the step", block: "warmup", driver: "reps", repsDetail: "12", dose: "12", cue: "Heel below the step." }),
-        X({ name: "Leg Swings", block: "warmup", driver: "reps", repsDetail: "6–8/side", dose: "6–8/side", cue: "Open the hips (+ 90/90)." }),
-        X({ name: "Half-Kneeling Ankle Rock", prescription: { reps: 8, sides: 2, sideReps: [8, 10], sideNames: ["left", "right"] }, block: "warmup", driver: "reps", note: "the right ankle is the stiffer one", cue: "Heel down, both sides, right deeper." })
-      ],
-      coordination: [
-        X({ name: "A-Skip", block: "coordination", driver: "time", work: 60, dose: "60s", note: "about 10 m", cue: "Light, rhythmic — primes the jumps." })
-      ],
-      main: [
-        X({ name: "Box Jump → Stick", block: "main", driver: "time", work: 30, dose: "30s", note: "stick and hold every landing", gate: "valgus", faultAnchor: true,
-            reset: "Fast contact, freeze.", cue: "Fast contact, freeze 2s.",
-            parentWatch: "Left knee caves inward / can't freeze", fix: "Drop a round tier.",
-            skateTransfer: "Jump takeoff + landing", searchableName: "box jump stick landing" }),
-        X({ name: "Skater Jump", block: "main", driver: "time", work: 30, dose: "30s", note: "single leg to single leg", gate: "valgus",
-            reset: "Full push.", cue: "Full push, land soft + freeze. Grade landing 1–5.",
-            parentWatch: "Unstable past 2s", fix: "Shorten the distance.",
-            skateTransfer: "Lateral push + single-leg landing", searchableName: "skater jump lateral bound landing" }),
-        X({ name: "Rotational Jump w/ Frozen Landing", prescription: { reps: 6, approx: "\u2264", secondsPerRep: 8 }, note: "\u00bc \u2192 \u00bd \u2192 full, two-foot landing", block: "main", driver: "reps", gate: "valgus",
-            reset: "Crown up, free leg checked.", cue: "Crown up, free leg checked, freeze 2–3s.",
-            parentWatch: "Free-leg flail", fix: "Reduce the turn.",
-            skateTransfer: "Rotation + landing", searchableName: "off-ice rotation jump landing hold quarter half" }),
-        X({ name: "Band Arm-Pull-In", block: "main", driver: "time", work: 20, dose: "20s", note: "fast intent",
-            reset: "Fast pull.", cue: "Fast pull, frozen finish.",
-            parentWatch: "Loose finish", fix: "Slow down, fix the freeze.",
-            skateTransfer: "Pull-in / rotation speed", searchableName: "off-ice rotation pull in drill arms" })
-      ],
-      finisher: [
-        X({ name: "Resisted Band March", block: "finisher", driver: "time", work: 20, dose: "20s", note: "drive the knee",
-            reset: "Band on hips, tall trunk.", cue: "Drive the knee fast, stay tall.",
-            parentWatch: "Trunk leans", fix: "Slow down, square up.",
-            skateTransfer: "Posterior-chain drive", searchableName: "resisted band march drive" }),
-        X({ name: "Low Box Step-Up Drive", prescription: { reps: 6, sides: 2 }, note: "use the low box", block: "finisher", driver: "reps", repsDetail: "6/side", dose: "6/side", gate: "valgus",
-            reset: "Whole-foot drive.", cue: "Drive through the whole foot, opposite knee up.",
-            parentWatch: "Left knee caves inward", fix: "Lower box / stop.",
-            skateTransfer: "Single-leg drive power", searchableName: "box step up drive knee" }),
-        X({ name: "Pull-Up (heavy)", leadInSeconds: 5, prescription: { reps: 3, tempo: [4, 0, 1], keepGoingSeconds: 60 }, block: "finisher", driver: "reps",
-            reset: "Depress shoulders first.", cue: "Shoulders down first. No failure, no kip.",
-            parentWatch: "Swing / shrug", fix: "Dead-hang only.",
-            skateTransfer: "Pulling strength", searchableName: "strict pull up eccentric lower" })
-      ],
-      skateskill: SKATESKILL_SAT()
-    },
-    prepMenu: []
-  },
-
-  thursday: {
-    title: "Single-Leg + Core",
-    subtitle: "PM · ice day · light, mirrors Monday",
-    badge: "THU",
-    theme: "Single-Leg + Core",
-    tag: "SINGLE-LEG + CORE",
-    mantra: "Crown up. Land and freeze.",
-    iceLoad: "pm",
-    defaultLight: "green",
-    timeLo: 22, timeHi: 28,
-    equipment: ["Low step", "Mat", "Mirror", "Resistance band", "Mini band"],
-    prSentinel: "Single-leg eccentric hold seconds",
-    blocks: {
-      warmup: [
-        X({ name: "Knee-to-Wall Ankle", prescription: { reps: 8, sides: 2 }, note: "both ankles", block: "warmup", driver: "reps", repsDetail: "8/side", dose: "8/side", cue: "Heel flat, knee past toes." }),
-        X({ name: "Cat-Camel", block: "warmup", driver: "reps", repsDetail: "8 cycles", dose: "8 cycles", cue: "Segment by segment." }),
-        X({ name: "Leg Swings", block: "warmup", driver: "reps", prescription: { reps: 8, sides: 2, dirs: 2, sideWord: "leg" }, cue: "Relaxed, build range." }),
-        X({ name: "Half-Kneeling Ankle Rock", prescription: { reps: 8, sides: 2, sideReps: [8, 10], sideNames: ["left", "right"] }, block: "warmup", driver: "reps", note: "the right ankle is the stiffer one", cue: "Heel down, both sides, right deeper." })
-      ],
-      coordination: [
-        X({ name: "Lateral Shuffle → Stick", block: "coordination", driver: "time", work: 60, eachSide: true, dose: "30s/side", note: "about 8 m each way", cue: "Low, dead stop." }),
-        X({ name: "A-March", block: "coordination", driver: "time", work: 60, dose: "60s", note: "about 10 m", cue: "Foot under hip." }),
-        X({ name: "Carioca", block: "coordination", driver: "time", work: 60, eachSide: true, dose: "30s/side", note: "about 10 m each way", cue: "Hip-trunk separation." })
-      ],
-      main: [
-        X({ name: "Eccentric Step-Down", prescription: { reps: 5, sides: 2, tempo: [4, 0, 1] }, block: "main", driver: "reps", gate: "valgus", faultAnchor: true,
-            reset: "Slow, knee over toe.", cue: "Slow lower, knee over toe.",
-            parentWatch: "Left knee caves inward", fix: "Shorter range.",
-            skateTransfer: "Landing-leg control", searchableName: "single leg eccentric step down" }),
-        X({ name: "SL-RDL", prescription: { reps: 6, sides: 2 }, note: "right leg is the emphasis", block: "main", driver: "reps", repsDetail: "6/side", dose: "6/side",
-            reset: "Flat back, hinge.", cue: "Hinge from the hip, flat back.",
-            parentWatch: "Back rounds", fix: "Reduce range.",
-            skateTransfer: "Hip hinge / posterior", searchableName: "single leg romanian deadlift bodyweight" }),
-        X({ name: "Dead Bug", block: "main", driver: "reps", repsDetail: "8/side", dose: "8/side", faultAnchor: true,
-            reset: "Exhale, back glued.", cue: "Exhale as limbs extend, low back glued.",
-            parentWatch: "Low back lifts", fix: "Smaller range.",
-            skateTransfer: "Anti-extension core", searchableName: "dead bug core exercise" }),
-        X({ name: "Bird Dog", prescription: { reps: 8, sides: 2 }, block: "main", driver: "reps", repsDetail: "8/side", dose: "8/side",
-            reset: "Thoracic-led, length not crunch.", cue: "Reach long, no low-back arch.",
-            parentWatch: "Low-back arches", fix: "Reset, lead from the upper back.",
-            skateTransfer: "Posterior body line", searchableName: "bird dog exercise" })
-      ],
-      finisher: [
-        X({ name: "Pallof Press", prescription: { reps: 12, sides: 2, holdSeconds: 2 }, block: "finisher", driver: "reps", repsDetail: "12/side", dose: "12/side",
-            reset: "Hips square.", cue: "Press out, resist the rotation.",
-            parentWatch: "Hip rotates", fix: "Wider stance.",
-            skateTransfer: "Anti-rotation core", searchableName: "pallof press band" }),
-        X({ name: "Copenhagen Plank", block: "finisher", driver: "time", work: 35, eachSide: true, dose: "15–20s/side",
-            reset: "Switch sides only.", cue: "Inner thigh working hard — edge control.",
-            skateTransfer: "Edge / adductor control", searchableName: "copenhagen plank adductor" })
-      ],
-      skateskill: SKATESKILL_B()
-    },
-    prepMenu: PREP_LANDING()
-  },
-
-  friday: {
-    title: "Spin + Push/Carry",
-    subtitle: "PM · ice day · save energy for Saturday",
-    badge: "FRI",
-    theme: "Spin + Push/Carry",
-    tag: "SPIN + PUSH/CARRY",
-    mantra: "Sweat in training, no tears in competition.",
-    iceLoad: "pm",
-    defaultLight: "green",
-    timeLo: 20, timeHi: 26,
-    equipment: ["Spinner board", "Resistance band", "Light weight", "Mat", "Mirror", "Pull-up bar"],
-    prSentinel: "Clean push-ups OR layback hold",
-    blocks: {
-      warmup: [
-        X({ name: "Jump Rope", block: "warmup", driver: "time", work: 75, dose: "60–90s", cue: "Off the toes, quiet." }),
-        X({ name: "Band Pass-Through", block: "warmup", driver: "reps", repsDetail: "8–10", dose: "8–10", cue: "Wide, no shrug." }),
-        X({ name: "90/90 Hip Switch", block: "warmup", driver: "reps", repsDetail: "6/side", dose: "6/side", cue: "Knees lead." }),
-        X({ name: "Half-Kneeling Ankle Rock", prescription: { reps: 8, sides: 2, sideReps: [8, 10], sideNames: ["left", "right"] }, block: "warmup", driver: "reps", note: "the right ankle is the stiffer one", cue: "Heel down, both sides, right deeper." })
-      ],
-      coordination: [
-        X({ name: "Skip for Height", block: "coordination", driver: "time", work: 60, dose: "60s", note: "about 8 m", cue: "Knee + opposite arm drive." }),
-        X({ name: "Carioca", block: "coordination", driver: "time", work: 60, eachSide: true, dose: "30s/side", note: "about 10 m each way", cue: "Hip over hip." }),
-        X({ name: "A-Skip", block: "coordination", driver: "time", work: 60, dose: "60s", note: "about 10 m", cue: "Light, rhythmic." })
-      ],
-      main: [
-        X({ name: "Push-up", prescription: { reps: 5, repsHigh: 8 }, note: "hands on an incline if needed", block: "main", driver: "reps", repsDetail: "5–8", dose: "5–8",
-            reset: "Ribs down, full range.", cue: "Ribs down, full range.",
-            parentWatch: "Hips sag", fix: "Incline higher.",
-            skateTransfer: "Pressing strength", searchableName: "push up progression incline" }),
-        X({ name: "Suitcase Carry", block: "main", driver: "time", work: 40, eachSide: true, dose: "20s/side",
-            reset: "Stand tall, one weight.", cue: "Don't side-bend — resist the lean right.",
-            parentWatch: "Trunk tilts toward the weight", fix: "Lighter load.",
-            skateTransfer: "Anti-lateral / axis", searchableName: "suitcase carry anti lateral core" }),
-        X({ name: "Pallof Press", prescription: { reps: 12, sides: 2, holdSeconds: 2 }, block: "main", driver: "reps", repsDetail: "12/side", dose: "12/side",
-            reset: "Hips square.", cue: "Press out, resist the rotation.",
-            parentWatch: "Hip rotates", fix: "Wider stance.",
-            skateTransfer: "Anti-rotation core", searchableName: "pallof press band" }),
-        X({ name: "Glute Bridge", prescription: { reps: 12, holdSeconds: 2 }, block: "main", driver: "reps", repsDetail: "12", dose: "12",
-            reset: "Squeeze the top.", cue: "Squeeze top, don't arch.",
-            parentWatch: "Low-back arch", fix: "Reduce range.",
-            skateTransfer: "Hip extension power", searchableName: "glute bridge exercise" })
-      ],
-      finisher: [],
-      skateskill: [...SKATESKILL_A(), ...SCAP_HANG()]
-    },
-    prepMenu: PREP_SHOULDER()
-  },
-
-  saturday: {
-    title: "POWER B — Jump + Pull + Drive",
-    subtitle: "AM · NO ice · second power day, 72h from Wed",
-    badge: "SAT",
-    theme: "Jump + Pull + Drive",
-    tag: "POWER B",
-    mantra: "I am SHARP. I am STRONG. I can SKATE THIS.",
-    iceLoad: "none",
-    defaultLight: "green",
-    timeLo: 30, timeHi: 35,
-    equipment: ["Plyo box", "Pull-up bar", "Resistance band", "Mat"],
-    prSentinel: "Rotational-jump landing grade 1–5",
-    blocks: {
-      warmup: [
-        X({ name: "Jump Rope", block: "warmup", driver: "time", work: 90, dose: "90s", cue: "Reactive, quiet." }),
-        X({ name: "Calf Raise", prescription: { reps: 12 }, note: "full range — heel below the step", block: "warmup", driver: "reps", repsDetail: "12", dose: "12", cue: "Heel below the step." }),
-        X({ name: "Leg Swings", block: "warmup", driver: "reps", prescription: { reps: 8, sides: 2, dirs: 2, sideWord: "leg" }, cue: "Open the hips." }),
-        X({ name: "Half-Kneeling Ankle Rock", prescription: { reps: 8, sides: 2, sideReps: [8, 10], sideNames: ["left", "right"] }, block: "warmup", driver: "reps", note: "the right ankle is the stiffer one", cue: "Heel down, both sides, right deeper." })
-      ],
-      coordination: [
-        X({ name: "Skip for Height", block: "coordination", driver: "time", work: 60, dose: "60s", note: "about 8 m", cue: "Explosive — primes the jumps." })
-      ],
-      main: [
-        X({ name: "Lateral Bound → Stick", block: "main", driver: "time", work: 30, dose: "30s", note: "stick and hold every landing", gate: "valgus", faultAnchor: true,
-            reset: "Stillness is the training.", cue: "Push laterally, land and FREEZE 2s.",
-            parentWatch: "Continuous bounce", fix: "Hold each landing.",
-            skateTransfer: "Lateral power + landing", searchableName: "lateral bound stick landing drill" }),
-        X({ name: "Skater Jump", block: "main", driver: "time", work: 30, dose: "30s", gate: "valgus",
-            reset: "Full push.", cue: "Full push, freeze. Grade landing 1–5.",
-            parentWatch: "Unstable past 2s", fix: "Shorten the distance.",
-            skateTransfer: "Lateral push + single-leg landing", searchableName: "skater jump lateral bound landing" }),
-        X({ name: "Rotational Jump w/ Frozen Landing", prescription: { reps: 6, approx: "\u2264", secondsPerRep: 8 }, note: "progress the turn", block: "main", driver: "reps", gate: "valgus",
-            reset: "Crown up, free leg checked.", cue: "Crown up, freeze 2–3s.",
-            parentWatch: "Free-leg flail", fix: "Reduce the turn.",
-            skateTransfer: "Rotation + landing", searchableName: "off-ice rotation jump landing hold quarter half" }),
-        X({ name: "Band Arm-Pull-In", block: "main", driver: "time", work: 20, dose: "20s", reset: "Fast pull.",
-            cue: "Fast pull, frozen finish.",
-            parentWatch: "Loose finish", fix: "Slow down, fix the freeze.",
-            skateTransfer: "Pull-in / rotation speed", searchableName: "off-ice rotation pull in drill arms" })
-      ],
-      finisher: [
-        X({ name: "Resisted Band March", block: "finisher", driver: "time", work: 20, dose: "20s",
-            reset: "Band on hips, tall trunk.", cue: "Drive the knee, stay tall.",
-            parentWatch: "Trunk leans", fix: "Square up.",
-            skateTransfer: "Posterior-chain drive", searchableName: "resisted band march drive" }),
-        X({ name: "Low Box Step-Up Drive", prescription: { reps: 6, sides: 2 }, block: "finisher", driver: "reps", repsDetail: "6/side", dose: "6/side", gate: "valgus",
-            reset: "Whole-foot drive.", cue: "Drive through the whole foot.",
-            parentWatch: "Left knee caves inward", fix: "Lower box / stop.",
-            skateTransfer: "Single-leg drive power", searchableName: "box step up drive knee" }),
-        X({ name: "Pull-Up (heavy)", leadInSeconds: 5, prescription: { reps: 3, tempo: [4, 0, 1], keepGoingSeconds: 60 }, block: "finisher", driver: "reps",
-            reset: "Depress shoulders first.", cue: "No failure, no kip.",
-            parentWatch: "Swing / shrug", fix: "Dead-hang only.",
-            skateTransfer: "Pulling strength", searchableName: "strict pull up eccentric lower" }),
-        X({ name: "Bird Dog", prescription: { reps: 8, sides: 2 }, note: "third session of the week only", block: "finisher", driver: "reps", repsDetail: "8/side", dose: "8/side",
-            reset: "Thoracic-led.", cue: "Reach long, no low-back arch.",
-            parentWatch: "Low-back arches", fix: "Reset, lead from the upper back.",
-            skateTransfer: "Posterior body line", searchableName: "bird dog exercise" })
-      ],
-      skateskill: SKATESKILL_SAT()
-    },
-    prepMenu: []
-  },
-
+  monday: DAY({
+    title: "Pull-Ups + Core", subtitle: "PM · ice day", badge: "MON",
+    theme: "Pull-Ups + Core", tag: "PULL + CORE",
+    mantra: "Crown up. Land and freeze.", iceLoad: "pm",
+    timeLo: 24, timeHi: 24,
+    equipment: ["Pull-up bar", "Resistance band", "Small ball", "Water bottles", "Mat"],
+    prSentinel: "Pull-Ups — clean reps in Round 1",
+    blocks: { warmup: [W.skips, W.ninety, W.balance],
+      main: [PULL, C.front, C.side, C.twist, C.hip, PHYSIO] }
+  }),
+  tuesday: DAY({
+    title: "Calf Raise + Core", subtitle: "PM · ice day", badge: "TUE",
+    theme: "Calf Raise + Core", tag: "CALF + CORE",
+    mantra: "Quiet spins. Strong shoulders.", iceLoad: "pm",
+    timeLo: 21.5, timeHi: 21.5,
+    equipment: ["Backpack", "Resistance band", "Small ball", "Water bottles", "Mat"],
+    prSentinel: "Slow Single-Leg Calf Raise — clean reps each leg",
+    blocks: { warmup: [W.side, W.lunge, W.landings],
+      main: [CALF, C.front, C.side, C.twist, C.hip, C.back] }
+  }),
+  wednesday: DAY({
+    title: "Jumps + Pull-Ups + Core", subtitle: "AM · NO ice", badge: "WED",
+    theme: "Jumps + Pull-Ups + Core", tag: "POWER + CORE",
+    mantra: "I am SHARP. I am STRONG. I can SKATE THIS.", iceLoad: "none",
+    timeLo: 24, timeHi: 24,
+    equipment: ["Pull-up bar", "Resistance band", "Small ball", "Water bottles", "Mat"],
+    prSentinel: "Turn Jumps — clean landings",
+    blocks: { warmup: [W.skips, W.ninety, W.pogo],
+      main: [JUMPS, PULL, C.side, C.twist, C.hip, C.back, PHYSIO] }
+  }),
+  thursday: DAY({
+    title: "Nordic + Core", subtitle: "PM · ice day", badge: "THU",
+    theme: "Nordic + Core", tag: "NORDIC + CORE",
+    mantra: "Crown up. Land and freeze.", iceLoad: "pm",
+    timeLo: 23.5, timeHi: 23.5,
+    equipment: ["Resistance band", "Small ball", "Water bottles", "Mat"],
+    prSentinel: "Nordic Lower — slow, clean lowers",
+    blocks: { warmup: [W.side, W.lunge, W.landings],
+      main: [NORDIC, C.front, C.side, C.twist, C.back, PHYSIO] }
+  }),
+  friday: DAY({
+    title: "Calf Raise + Core", subtitle: "PM · ice day", badge: "FRI",
+    theme: "Calf Raise + Core", tag: "CALF + CORE",
+    mantra: "Sweat in training, no tears in competition.", iceLoad: "pm",
+    timeLo: 25.5, timeHi: 25.5,
+    equipment: ["Backpack", "Resistance band", "Small ball", "Water bottles", "Mat"],
+    prSentinel: "Slow Single-Leg Calf Raise — clean reps each leg",
+    blocks: { warmup: [W.skips, W.ninety, W.balance],
+      main: [CALF, C.front, C.twist, C.hip, C.back, PHYSIO] }
+  }),
+  saturday: DAY({
+    title: "Jumps + Pull-Ups + Core", subtitle: "AM · NO ice", badge: "SAT",
+    theme: "Jumps + Pull-Ups + Core", tag: "POWER + CORE",
+    mantra: "I am SHARP. I am STRONG. I can SKATE THIS.", iceLoad: "none",
+    timeLo: 24, timeHi: 24,
+    equipment: ["Pull-up bar", "Resistance band", "Small ball", "Water bottles", "Mat"],
+    prSentinel: "Turn Jumps — clean landings",
+    blocks: { warmup: [W.side, W.lunge, W.pogo],
+      main: [JUMPS, PULL, C.front, C.side, C.hip, C.back, PHYSIO] }
+  }),
   sunday: {
-    title: "Foam Roll + Review — Recovery Only",
-    subtitle: "No training · recovery + weekly look-back",
-    badge: "SUN",
-    theme: "Recovery",
-    tag: "",
-    mantra: "Rest IS training.",
-    iceLoad: "none",
-    defaultLight: "recovery",
-    timeLo: 10, timeHi: 14,
-    spa: true,
-    equipment: ["Foam roller", "Massage gun (parent-operated)", "Mat"],
-    safety: "Foam roll slow (2–3 cm/sec), pause 20s on tender spots. NEVER roll the lower-back spine or neck — parent-guided. Massage gun is PARENT-OPERATED only, lowest speed, big muscles only — never on bones, joints, spine, neck, or growth plates.",
+    title: "Rope + Foam Roll — Recovery Only",
+    subtitle: "Rope intervals, foam roll, physio stretches, easy holds",
+    badge: "SUN", theme: "Recovery", tag: "",
+    mantra: "Rest IS training.", iceLoad: "none",
+    defaultLight: "recovery", timeLo: 37, timeHi: 37, spa: true,
+    equipment: ["Jump rope", "Foam roller", "Massage gun (parent-operated)", "Towel", "Mat"],
+    safety: "Roller slow (2–3 cm/sec), pause on tender spots. NEVER roll the low back or neck. Massage gun is PARENT-OPERATED only, lowest speed, big muscles only.",
     recovery: [
-      { name: "Calves — foam roller", block: "recovery", area: 15, dose: "60s/side", cue: "Roll ankle to knee, slow. Stop on tight spots, breathe.", why: "Jump rope + landing volume lands here." },
-      { name: "Quads — roller or gun", block: "recovery", area: 8, dose: "60s/side", cue: "Roll hip to knee, slow. Stop on tight spots, breathe.", why: "Power days (Wed/Sat)." },
-      { name: "Glutes — foam roller", block: "recovery", area: 13, dose: "45s/side", cue: "Sit on it, ankle on knee, lean that way, roll slowly.", why: "Drive + landing absorption." },
-      { name: "Lats / upper back — roller, arms overhead", block: "recovery", area: 11, dose: "60s", cue: "Arms overhead, roll slowly. Never on the low back.", why: "Pull work + overhead range." },
-      { name: "Touch-up — massage gun (parent)", block: "recovery", work: 120, dose: "30–45s/muscle", cue: "Lowest speed, comfort not pain. No spine or neck.", why: "Lowest speed, comfort not pain. No spine/neck." }
+      // Round 16 (Q2): 3 rope rounds, each up to 4 min, 2 min rest; she taps Done at 500.
+      { block: "recovery", name: "Rope Intervals", area: 15, work: 720, timedSets: 3, setRest: 120, openEnded: true,
+        dose: "500 fast skips, up to 4 min · 3 rounds, 2 min rest",
+        cue: "500 skips fast; tap Done when you reach 500.", why: "Rope intervals for the legs and lungs." },
+      { block: "recovery", name: "Calves — foam roller", area: 15, dose: "60s/side", cue: "Roll ankle to knee, slow. Stop on tight spots, breathe.", why: "Rope and landing volume lands here." },
+      { block: "recovery", name: "Front of thigh — foam roller", area: 8, dose: "60s/side", cue: "Roll hip to knee, slow. Stop on tight spots, breathe.", why: "Jump days." },
+      { block: "recovery", name: "Glutes — foam roller", area: 13, dose: "45s/side", cue: "Sit on it, ankle on knee, lean that way, roll slowly.", why: "Bridges and landings." },
+      { block: "recovery", name: "Upper back — foam roller", area: 11, dose: "60s", cue: "Arms crossed, roll slowly. Never on the low back.", why: "Pull work." },
+      { block: "recovery", name: "Touch-up — massage gun (parent)", work: 120, dose: "2 min", cue: "Lowest speed, comfort not pain. No spine or neck.", why: "Parent only." },
+      { block: "recovery", name: "Side of thigh — foam roller", area: 8, work: 240, eachSide: true, dose: "2 × 1 min each side",
+        cue: "Roll hip to knee on the outside of the thigh, slow.", why: "Physio stretch." }
     ],
     recoveryHolds: [
-      X({ name: "Hip CARs", area: 7, prescription: { reps: 3, sides: 2, dirs: 2 }, block: "skateskill", driver: "reps", repsDetail: "3/dir each side", dose: "3/dir", cue: "Gentle, controlled rotations." }),
-      X({ name: "Superman", area: 11, prescription: { reps: 3, holdSeconds: 8 }, block: "skateskill", driver: "reps", repsDetail: "3×8s", dose: "3×8s", cue: "Lift your chest, long not crunched.", searchableName: "superman thoracic extension hold" }),
-      X({ name: "Active Split Slide", area: 14, block: "skateskill", driver: "time", work: 60, eachSide: true, dose: "30s/side", note: "about 3 slides of 20–30s each side", cue: "Own end-range, hips square — never passive over-split.", searchableName: "active split flexibility drill" }),
-      X({ name: "Half-Kneeling Hip-Flexor Hold", area: 7, block: "skateskill", driver: "time", work: 60, eachSide: true, dose: "30s/side", cue: "Tuck your tail under, stand tall — spiral + layback line.", searchableName: "half kneeling hip flexor stretch" })
+      X({ name: "Standing Quad Stretch", area: 8, block: "recovery", driver: "reps", prescription: { reps: 3, sides: 2, holdSeconds: 20 }, dose: "3 × 20 s each side", cue: "Knees together; hold a wall." }),
+      X({ name: "Toe Towel Pull", area: 15, block: "recovery", driver: "reps", prescription: { reps: 3, sides: 2, holdSeconds: 20 }, dose: "3 × 20 s each side", cue: "Towel round the toes; pull gently toward you." }),
+      X({ name: "Hip Circles", area: 7, block: "recovery", driver: "reps", prescription: { reps: 3, sides: 2, dirs: 2 }, dose: "3 each way", cue: "Gentle, controlled circles." }),
+      X({ name: "Superman", area: 11, block: "recovery", driver: "reps", prescription: { reps: 3, holdSeconds: 8 }, dose: "3 × 8 s", cue: "Lift your chest, long not crunched.", searchableName: "superman thoracic extension hold" }),
+      X({ name: "Active Split Slide", area: 14, block: "recovery", driver: "time", work: 60, eachSide: true, dose: "30 s each side", cue: "Own end-range, hips square — never passive over-split.", searchableName: "active split flexibility drill" }),
+      X({ name: "Half-Kneeling Hip-Flexor Hold", area: 7, block: "recovery", driver: "time", work: 60, eachSide: true, dose: "30 s each side", cue: "Tuck your tail under, stand tall.", searchableName: "half kneeling hip flexor stretch" })
     ],
-    blocks: { warmup: [], coordination: [], main: [], finisher: [], skateskill: [] },
+    blocks: { warmup: [], main: [] },
     prepMenu: []
   }
 };
@@ -798,7 +630,8 @@ export const DAY_LONG = {
 export const BLOCK_ORDER = ["warmup", "coordination", "main", "finisher", "skateskill"];
 export const BLOCK_LABEL = {
   warmup: "Warm-up", coordination: "Coordination", main: "Main",
-  prep: "Prep Pair", finisher: "Finisher", skateskill: "Skate-Skill", recovery: "Recovery"
+  prep: "Prep Pair", finisher: "Finisher", skateskill: "Skate-Skill", recovery: "Recovery",
+  morning: "Morning stretch"
 };
 /* Per-block emoji + token color so the kid always knows which part she's in. */
 export const BLOCK_META = {
@@ -808,7 +641,8 @@ export const BLOCK_META = {
   prep:         { emoji: "🎯", color: "var(--grape)",  wash: "var(--grape-wash)",  ink: "var(--grape-ink)" },
   finisher:     { emoji: "🪝", color: "var(--mint)",   wash: "var(--mint-wash)",   ink: "var(--mint-ink)" },
   skateskill:   { emoji: "⛸️", color: "var(--aqua)",   wash: "var(--aqua-wash)",   ink: "var(--aqua-ink)" },
-  recovery:     { emoji: "🧊", color: "var(--grape)",  wash: "var(--grape-wash)",  ink: "var(--grape-ink)" }
+  recovery:     { emoji: "🧊", color: "var(--grape)",  wash: "var(--grape-wash)",  ink: "var(--grape-ink)" },
+  morning:      { emoji: "🌅", color: "var(--sun)",    wash: "var(--sun-wash)",    ink: "var(--sun-ink)" }
 };
 
 /* ---- moves that need setting up ------------------------------------------

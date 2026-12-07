@@ -17,11 +17,10 @@ const ok = (cond, msg) => { if (!cond) throw new Error("FAIL: " + msg); passed++
    plan proves every dose parses. What is checked here is what a parse cannot:
    that every move counts to something, sits in a known block, and that the
    blocks the light policy names all exist somewhere in the week. */
-const allMoves = [];
-Object.values(data.DAYS).forEach(day => {
-  Object.values(day.blocks || {}).flat().concat(day.prepMenu || [], day.recovery || [])
-    .forEach(ex => ex && ex.name && allMoves.push(ex));
-});
+/* Round 16: a day lists most stations by key and the move is her step's, so
+   the week is read as every move it can run — each step of each station, each
+   round's move, the Sunday lists and the morning stretch. */
+const allMoves = store.allPlanMoves().map(([, ex]) => ex).filter(ex => ex && ex.name);
 ok(allMoves.length > 60, "the week has its moves (" + allMoves.length + ")");
 const repMoves = allMoves.filter(ex => ex.byReps);
 ok(repMoves.length > 15, "many of them are counted in reps (" + repMoves.length + ")");
@@ -29,7 +28,7 @@ repMoves.forEach(ex => ok(ex.prescription && ex.prescription.totalReps >= 1 && e
   "a rep move counts to something: " + ex.name + " · " + ex.repsDetail));
 allMoves.filter(ex => !ex.byReps && ex.block !== "recovery").forEach(ex => ok(Number.isFinite(ex.work) && ex.work > 0,
   "a timed move has seconds: " + ex.name));
-allMoves.forEach(ex => ok(data.BLOCK_ORDER.includes(ex.block) || ["prep", "recovery"].includes(ex.block),
+allMoves.forEach(ex => ok(data.BLOCK_ORDER.includes(ex.block) || ["prep", "recovery", "morning"].includes(ex.block),
   "a move sits in a known block: " + ex.name + " → " + ex.block));
 /* The blocks a day RUNS are its block keys plus the prep pair and recovery it
    carries; a prep move's own `block` field says "main", and the core keys the
@@ -38,9 +37,10 @@ const blocksUsed = new Set(Object.values(data.DAYS).flatMap(d =>
   Object.keys(d.blocks || {}).concat((d.prepMenu || []).length ? ["prep"] : [], (d.recovery || []).length ? ["recovery"] : [])));
 Object.values(data.LIGHT_SESSION_POLICY).flatMap(p => p.blocks).forEach(b =>
   ok(blocksUsed.has(b), "the light policy names a block the plan actually has: " + b));
-ok(data.LIGHT_SESSION_POLICY.green.blocks.includes(sport.SKILL_BLOCK)
-   && data.LIGHT_SESSION_POLICY.red.blocks.includes(sport.SKILL_BLOCK),
-   "the skill block survives every light");
+// Round 16 (P5): the skill block left the weekday plan; every light runs the
+// warm-up and the main set, and only the main rounds change.
+ok(["green", "yellow", "red"].every(l => data.LIGHT_SESSION_POLICY[l].blocks.join(",") === "warmup,main"),
+   "every training light runs the warm-up and the main set");
 ok(data.BLOCK_META[sport.SKILL_BLOCK] && data.BLOCK_LABEL[sport.SKILL_BLOCK], "the skill block has its label and colour");
 ok(allMoves.filter(ex => ex.transfer).length > 20 && sport.TRANSFER_FIELD === "skateTransfer",
    "moves carry what they build for the ice, read from the plan's own field into the one the core uses");
@@ -53,7 +53,9 @@ ok(JSON.stringify(store.SESSION_XP) === JSON.stringify({ 0: 90, 1: 180, 2: 270, 
 ok(data.levelCost(1) === 500 && data.levelCost(9) === 1000 && data.levelCost(18) === 1500 && data.levelCost(26) === 1900 && data.levelCost(50) === 3100,
    "level costs are the shared curve (500/30, 1000/45, 1500/50)");
 ok(JSON.stringify(data.LIGHT_ROUNDS) === JSON.stringify({ green: 3, yellow: 2, red: 1, recovery: 0 }), "the light sets 3 / 2 / 1 / 0 main rounds");
-ok(sport.FEATURES.landingCheck === true, "this app grades landings (the core's landing suite covers the rule)");
+// Round 16 (R3 A): no jump gate, no gate card and no landing check.
+ok(sport.FEATURES.landingCheck === false && sport.FEATURES.valgusGate === false,
+   "no landing check and no jump gate in this app now (the core's landing suite still covers the rule)");
 
 /* --- the rank ladder only ever grows upward --------------------------------
    The rungs are pinned to the swim app's levels: both moved together, once,
@@ -97,10 +99,16 @@ ok(sq && sq.opts.some(o => o.ok) && /ice|skat|landing|spin|axis/i.test(sq.q + sq
 const demoQ = ex => data.videoSearchQuery(ex);
 const listing = list => [...new Set(list.map(ex => ex.name + " -> " + demoQ(ex)))].join(" | ");
 
+/* Round 16: the plan's new moves have no hand-checked phrase yet, so they
+   build the generic fallback search until one is written and checked against
+   live results; every move that HAS a phrase still gets it unmodified. */
+const withHowto = allMoves.filter(ex => (data.EXERCISE_HOWTO[ex.name] || {}).search);
 const noHowto = allMoves.filter(ex => !(data.EXERCISE_HOWTO[ex.name] || {}).search);
-ok(noHowto.length === 0, "every move has a hand-written demo search — missing: " + listing(noHowto));
+ok(withHowto.length > 0, "moves kept from the old plan keep their hand-written demo search");
+noHowto.forEach(ex => ok(/exercise tutorial correct form$/.test(demoQ(ex)),
+  "a new move without a phrase gets the generic search: " + ex.name + " -> " + demoQ(ex)));
 
-const modified = allMoves.filter(ex => demoQ(ex) !== data.EXERCISE_HOWTO[ex.name].search);
+const modified = withHowto.filter(ex => demoQ(ex) !== data.EXERCISE_HOWTO[ex.name].search);
 ok(modified.length === 0, "the builder returns the hand-written phrase unmodified — changed: " + listing(modified));
 
 /* Sport context is a DISAMBIGUATOR, not a decoration, so this is a named list
@@ -126,26 +134,27 @@ ok(data.videoSearchUrl({ name: "No Such Move" }) === "https://www.youtube.com/re
    + encodeURIComponent("No Such Move exercise tutorial correct form"),
    "an unknown move still builds the generic fallback search");
 
-/* --- circuits: a jump day builds skate-skill + prep, main repeats by light --- */
+/* --- circuits: warm-up then main, main repeats by light (round 16) --- */
 localStorage.clear(); store.migrate(); store.saveGate({ unlocked: true, cleanWeeks: [] });
 const circuits = engine.assembleCircuits("wednesday", "green");
 const blocks = circuits.map(c => c.block);
-ok(blocks.includes("skateskill") && blocks.includes("main"), "power day includes Skate-Skill and Main");
+ok(blocks.join(",") === "warmup,main", "a power day is the warm-up and the main set: " + blocks.join(","));
 ok(circuits.find(c => c.block === "main").rounds === 3, "green light = 3 main rounds");
 ok(engine.assembleCircuits("wednesday", "red").find(c => c.block === "main").rounds === 1, "red light = 1 main round");
-ok(!engine.assembleCircuits("wednesday", "red").some(c => c.block === "finisher"), "a red day drops the finisher, as the policy says");
-ok(engine.assembleCircuits("monday", "green").some(c => c.block === "prep"), "a day with a prepMenu inserts the Prep Pair");
-ok(circuits.find(c => c.block === "main").exercises.some(e => e.gate === "valgus"), "jump day main has a valgus-gated landing move");
+ok(!engine.assembleCircuits("monday", "green").some(c => ["prep", "finisher", "skateskill", "coordination"].includes(c.block)),
+   "no prep pair, finisher, skill or coordination block on any light");
+ok(!circuits.some(c => c.exercises.some(e => e.gate)), "no move carries a gate (R3 A)");
 ok(engine.assembleCircuits("sunday", "recovery").every(c => c.block === "recovery"), "Sunday runs recovery only");
-/* the valgus gate: locked keeps every jump at the box jump */
+/* No gate: a locked gate record changes nothing about the jumps. */
 store.saveGate({ unlocked: false, cleanWeeks: [] });
 const lockedMain = engine.assembleCircuits("saturday", "green").find(c => c.block === "main").exercises.map(e => e.name);
-ok(!lockedMain.some(n => data.VALGUS_PROGRESSIONS.includes(n)) && lockedMain.includes(data.VALGUS_FLOOR),
-   "a locked gate swaps the bounds and rotational jumps for the box jump: " + lockedMain.join(", "));
 store.saveGate({ unlocked: true, cleanWeeks: [] });
+const openMain = engine.assembleCircuits("saturday", "green").find(c => c.block === "main").exercises.map(e => e.name);
+ok(lockedMain.join("|") === openMain.join("|") && lockedMain.includes("Turn Jumps"),
+   "an old locked gate record swaps nothing: " + lockedMain.join(", "));
 
 /* --- gear moves get setup time --- */
-ok(data.needsSetup({ name: "Spin Board Backspin Hold" }) && data.needsSetup({ name: "Band Pass-Through" }) && data.needsSetup({ name: "Pull-Up (heavy)" }),
+ok(data.needsSetup({ name: "Spin Board Backspin Hold" }) && data.needsSetup({ name: "Band Pass-Through" }) && data.needsSetup({ name: "Pull-Ups" }),
    "a spin board, a band and a bar all need setting up");
 ok(!data.needsSetup({ name: "Dead Bug" }), "a floor move does not");
 
@@ -203,5 +212,87 @@ const pv = pvm.buildProgressVM({ progressScope: "4w", logScope: "week" });
 ok(Array.isArray(pv.rankStory) && pv.rankStory.length === data.LADDER.length, "the rank rail has a card per rung");
 ok(typeof gvm.buildGrownupVM({ gsScope: "week", grownupTab: "overview" }).analytics === "object", "grown-up VM builds");
 ok(util.refTime === engine.refTime, "refTime is single-sourced (engine re-exports util's)");
+
+
+{
+const PULL_S = { name: "Pull-Ups", dose: "3 + 3, 10 s between (best 6)" };
+const CALF_S = { name: "Slow Single-Leg Calf Raise with a Backpack", dose: "5 each leg · up 3 s, hold 3 s, down" };
+const JUMPS_S = { name: "Turn Jumps", dose: "20 s, full effort" };
+const PHYSIO_S = { name: "Wall Knee Press", dose: "5 × 10 s each side",
+  rounds: ["Wall Knee Press", "Airplane", "Band Toe Walk to the Side"],
+  doses: ["5 × 10 s each side", "5 × 10 s each leg", "20 steps"] };
+const NORDIC_S = { name: "Nordic Lower", dose: "3 slow lowers" };
+const WEEK = {
+  monday:    { warm: ["skips", "ninety", "balance"], main: [PULL_S, "front", "sideplank", "twist", "hip", PHYSIO_S] },
+  tuesday:   { warm: ["side", "lunge", "landings"],  main: [CALF_S, "front", "sideplank", "twist", "hip", "back"] },
+  wednesday: { warm: ["skips", "ninety", "pogo"],    main: [JUMPS_S, PULL_S, "sideplank", "twist", "hip", "back", PHYSIO_S] },
+  thursday:  { warm: ["side", "lunge", "landings"],  main: [NORDIC_S, "front", "sideplank", "twist", "back", PHYSIO_S] },
+  friday:    { warm: ["skips", "ninety", "balance"], main: [CALF_S, "front", "twist", "hip", "back", PHYSIO_S] },
+  saturday:  { warm: ["side", "lunge", "pogo"],      main: [JUMPS_S, PULL_S, "front", "sideplank", "hip", "back", PHYSIO_S] }
+};
+// Sunday: the plan's 31 min with 2 rope rounds; rope runs 3 rounds (Q2), so +6.
+const PLAN_MINS = { monday: 24, tuesday: 21.5, wednesday: 24, thursday: 23.5, friday: 25.5, saturday: 24, sunday: 37 };
+const SUNDAY = ["Rope Intervals", "Calves — foam roller", "Front of thigh — foam roller", "Glutes — foam roller",
+  "Upper back — foam roller", "Touch-up — massage gun (parent)", "Side of thigh — foam roller", "Standing Quad Stretch",
+  "Toe Towel Pull", "Hip Circles", "Superman", "Active Split Slide", "Half-Kneeling Hip-Flexor Hold"];
+const SPORT_STRETCH = "Kneeling Backbend";
+
+/* =====================================================================
+   ROUND 16 WEEK CHECK — every day's stations, doses and round variants
+   match the plan file's tables (plan-r16, "Warm-up", "Main set per day",
+   "Per app", "Sunday recovery"), and the minutes check: the app's own
+   estimate is within 2 min of (plan total − 1.5) — the 10 s change makes a
+   green day about 1.5 min shorter than the plan's number (Rev 3).
+   Read at step 1 (no step set), the step every girl starts on.
+   ===================================================================== */
+{
+  localStorage.clear(); store.migrate();
+  const { exAtRound } = await import("../core/plan.js");
+  const WARM_DOSE = { skips: "10 m there and back", side: "10 m each way", ninety: "6 each way",
+    lunge: "4 each side", balance: "15 s each leg", landings: "5, hold 2 s", pogo: "10" };
+  const CORE_DOSE = { front: "40 s", sideplank: "20 s each side", twist: "20 s each side", hip: "40 s", back: "40 s" };
+  ok(data.WARMUP_ROUNDS === 2 && data.STATION_CHANGE === 10, "warm-up runs 2 rounds; the change is 10 s");
+  Object.entries(WEEK).forEach(([day, spec]) => {
+    const cs = engine.assembleCircuits(day, "green");
+    ok(cs.map(c => c.block).join(",") === "warmup,main", day + ": green runs the warm-up and the main set only");
+    const warm = cs.find(c => c.block === "warmup"), main = cs.find(c => c.block === "main");
+    ok(warm.rounds === 2 && warm.exercises.map(e => e.station).join(",") === spec.warm.join(","),
+       day + ": warm-up is " + spec.warm.join(" · ") + " × 2 rounds (" + warm.exercises.map(e => e.station).join(",") + ")");
+    warm.exercises.forEach(e => ok(e.dose === WARM_DOSE[e.station], day + ": " + e.station + " dose " + e.dose));
+    ok(main.rounds === 3 && main.exercises.length === spec.main.length,
+       day + ": main set is " + spec.main.length + " stations × 3 rounds (" + main.exercises.length + "×" + main.rounds + ")");
+    spec.main.forEach((want, i) => {
+      const ex = main.exercises[i];
+      if (typeof want === "string") {
+        ok(ex && ex.station === want && ex.dose === CORE_DOSE[want] && ex.change === 10,
+           day + ": station " + (i + 1) + " is " + want + ", " + CORE_DOSE[want] + ", 10 s change (" + (ex && ex.station) + ")");
+        return;
+      }
+      ok(ex && ex.name === want.name && ex.dose === want.dose, day + ": station " + (i + 1) + " is " + want.name + " · " + want.dose
+         + " (" + (ex && ex.name) + " · " + (ex && ex.dose) + ")");
+      if (want.rounds) want.rounds.forEach((n, r) => {
+        const v = exAtRound(ex, r + 1);
+        ok((v ? v.name : null) === n, day + ": " + want.name + " round " + (r + 1) + " is " + n + " (" + (v && v.name) + ")");
+        if (v && want.doses && want.doses[r]) ok(v.dose === want.doses[r], day + ": round " + (r + 1) + " dose " + v.dose);
+      });
+    });
+    const est = engine.estimateSessionSecs(cs) / 60;
+    ok(Math.abs(est - (PLAN_MINS[day] - 1.5)) <= 2,
+       day + ": the estimate " + est.toFixed(1) + " min is within 2 of the plan's " + PLAN_MINS[day] + " − 1.5");
+  });
+  const sun = engine.assembleCircuits("sunday", "recovery");
+  ok(sun.length === 1 && sun[0].block === "recovery", "Sunday runs recovery only");
+  ok(sun[0].exercises.map(e => e.name).join(" | ") === SUNDAY.join(" | "),
+     "Sunday runs the plan's recovery list in order: " + sun[0].exercises.map(e => e.name).join(" | "));
+  const sunMin = engine.estimateSessionSecs(sun) / 60;
+  ok(Math.abs(sunMin - PLAN_MINS.sunday) <= 2, "Sunday's estimate " + sunMin.toFixed(1) + " min is within 2 of " + PLAN_MINS.sunday);
+  // The stretch, Mon–Sat, about 13 min.
+  ok(data.MORNING.length === 9 && data.MORNING.map(e => e.name).includes(SPORT_STRETCH),
+     "the morning stretch is the plan's nine moves, with this app's sport stretch (" + SPORT_STRETCH + ")");
+  const mornMin = engine.estimateSessionSecs([{ name: "Stretch", block: "morning", rounds: 1, exercises: data.MORNING }]) / 60;
+  ok(Math.abs(mornMin - 13) <= 2, "the stretch is about 13 min (" + mornMin.toFixed(1) + ")");
+  localStorage.clear(); store.migrate();
+}
+}
 
 console.log(`✓ smoke tests passed (${passed} assertions)`);

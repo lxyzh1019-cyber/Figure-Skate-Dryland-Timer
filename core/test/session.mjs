@@ -5,6 +5,7 @@
    move, so it holds for both. Voice ON with a SLOW synthesiser where the bug was
    a race with the coach's speech; voice OFF where it was not. */
 import { engine, store, sport, data, util, tvm, gvm, svm, sscreen, tscreen, runSession, setSpeechDelay, speechInFlight, spoken, pinClock } from "./harness.mjs";
+import { exAtRound } from "../plan.js";
 const base   = new URL("../", import.meta.url).href;
 const layout = await import(base + "layout.js");
 const plan   = await import(base + "plan.js");
@@ -30,6 +31,12 @@ const dayWith = (pred) => Object.keys(data.DAYS).find(k => !data.DAYS[k].spa
 const timedDay = dayWith(e => !e.byReps && e.work > 0);
 const repsDay  = dayWith(e => e.byReps);
 ok(timedDay && repsDay, "the plan has timed and rep moves to test on");
+/* A day whose red run has a counted move done in one stretch (one side, one
+   set) — the rep check below stops at the side reached on a two-sided move.
+   Read from the assembled run: a round-16 station takes its move from her step. */
+const oneSetRepsDay = Object.keys(data.DAYS).find(k => !data.DAYS[k].spa
+  && engine.assembleCircuits(k, "red").some(c => c.exercises.some(e => e && e.byReps
+    && (Number(e.prescription && e.prescription.segments) || 1) <= 1)));
 
 /* ---- 1. A Done tap during the move's announcement is a decision, not noise ----
    The coach takes three or four seconds to say "Dead Bug. Three, two, one, go."
@@ -446,15 +453,20 @@ const stopInRoundTwo = (reason) => ({
   await runSession({ dayKey, light: "red", gateUnlocked: true }, {
     onTick: (ms, sess) => {
       if (answerChecks(sess)) return;
-      /* Cut the SECOND warm-up move short: past MIN_EXERCISE_SECS so it lands
-         `partial` rather than skipped, and not the first move, so the resume
-         does not simply reopen on it. */
+      /* Cut a warm-up move of ROUND 2 short: past MIN_EXERCISE_SECS so it
+         lands `partial` rather than skipped, and not the first move, so the
+         resume does not simply reopen on it. (Round 16: the warm-up runs two
+         rounds and a resume starts at the first round still open, so the cut
+         is in its last round and the sitting stops once the main set has
+         begun — the warm-up is then behind her and the resume runs less than
+         the day.) */
       if (!cut && (sess.phase === "work" || sess.phase === "reps")
           && sess.currentEx && sess.exElapsed >= 6
-          && sess.currentEx.block === "warmup" && sess.ledger.length >= 1) {
+          && sess.currentEx.block === "warmup" && sess.round === 2
+          && sess.ledger.filter(l => l.block === "warmup" && Number(l.round) === 2).length >= 1) {
         cut = sess.currentEx.name; engine.advance(); return;
       }
-      if (cut && !stop && sess.ledger.some(l => l.name === cut) && sess.running) {
+      if (cut && !stop && sess.ledger.some(l => l.block === "main") && sess.running) {
         stop = true; engine.endEarly();
       }
     }
@@ -530,7 +542,9 @@ const stopInRoundTwo = (reason) => ({
   store.updateSettings({ coachSpeechOn: false });
   setSpeechDelay(0);
   /* Today's own weekday, so the DAY CARD can be read as well — a resume is only
-     ever offered for today (the No-Debt rule). */
+     ever offered for today (the No-Debt rule). Pinned to a Tuesday (round 16):
+     on a Sunday "today" has no warm-up to cut, and this failed on main too. */
+  const unpinCut = pinClock("2026-09-15T18:00:00Z");   // a Tuesday, noon in Edmonton
   const dayKey = util.edmontonDayKey();
   let cut = null, stop = false;
   await runSession({ dayKey, light: "red", gateUnlocked: true }, {
@@ -559,12 +573,19 @@ const stopInRoundTwo = (reason) => ({
      "and it earns no credit: the streak and the XP read `done` only, as before");
 
   const held = engine.planResume(dayKey, "red");
-  const heldMoves = held.circuits.flatMap(c => c.exercises.map(e => e.name));
-  ok(!heldMoves.includes(cutRow.name),
+  /* Round 16: the warm-up runs two rounds and resumes by round, so the
+     question is asked of the ROUND she cut it in — round 2 of the same move
+     is still owed, and that is not handing anything back. */
+  const inRound = (plan, rd) => plan.circuits.filter(c => c.block === cutRow.block)
+    .flatMap(c => Array.from({ length: c.rounds }, (_, i) => engine.roundNumber(c, i + 1) === rd
+      ? c.exercises.map(e => (exAtRound(e, rd) || {}).name) : []).flat());
+  ok(!inRound(held, Number(cutRow.round)).includes(cutRow.name),
      "so the next sitting does not hand it back to her unasked");
   const redo = engine.planResume(dayKey, "red", { redoPartials: true });
-  ok(redo.circuits.flatMap(c => c.exercises.map(e => e.name)).includes(cutRow.name),
+  ok(inRound(redo, Number(cutRow.round)).includes(cutRow.name),
      "and \"+ Add them back\" on the day card is how she asks for it");
+  const heldNames = new Set(held.circuits.flatMap(c => c.exercises.map(e => e.name)));
+  const heldBack = redo.circuits.flatMap(c => c.exercises.map(e => e.name)).filter(n => !heldNames.has(n));
   /* MAIN IS THE EXCEPTION, and deliberately so: its unit is the ROUND, not the
      move, so a round that fell short is re-run whole. Marking its moves would
      empty the ragged-round remainder and renumber rows straight onto the ones
@@ -573,12 +594,15 @@ const stopInRoundTwo = (reason) => ({
 
   /* AND THE CARD SAYS SO, rather than quietly deciding for her. */
   const cardVm = tvm.buildTodayVM({ selectedDay: dayKey, expanded: {}, isWide: true });
-  if (cardVm.dayView.showCta && cardVm.dayView.ctaAction === "goSession") {
+  // The card names what is held back when something is — by name, so a move
+  // whose next round is still owed is not "held back" (round 16).
+  if (cardVm.dayView.showCta && heldBack.length) {
     ok(/cut short/.test(cardVm.dayView.partialSkipLabel || ""),
        "the day card names the moves it is holding back");
     ok(/data-action="goSessionRedo"/.test(tscreen.todayWide(cardVm)),
        "and offers a button that asks for them back");
   }
+  unpinCut();
   localStorage.clear(); store.migrate();
 }
 
@@ -628,12 +652,16 @@ const stopInRoundTwo = (reason) => ({
   /* Tap Done part-way through the count, answer `answer`, and return the row. */
   const cutAndAnswer = async (answer, seed) => {
     let tapped = null, card = null, html = "", asked = false, spokenBefore = 0;
-    const s = await runSession({ dayKey: repsDay, light: "red", gateUnlocked: true, seed }, {
+    const s = await runSession({ dayKey: oneSetRepsDay, light: "red", gateUnlocked: true, seed }, {
       onTick: (ms, sess) => {
         if (sess.phase === "formcheck") { engine.pickClean(); return; }
+        // A one-stretch move (round 16: the first counted warm-up move is now
+        // two-sided, where "All of them" rightly stops at the side reached).
         if (!tapped && sess.phase === "reps" && sess.byRepsResolver
+            && (Number(sess.totalSegments) || 1) <= 1
             && sess.repsCounted >= 1 && sess.repsCounted < sess.repsTarget) {
-          tapped = { name: sess.currentEx.name, coach: sess.repsCounted, target: sess.repsTarget };
+          tapped = { name: sess.currentEx.name, coach: sess.repsCounted, target: sess.repsTarget,
+                     rowsBefore: sess.ledger.filter(l => l.name === sess.currentEx.name).length };
           spokenBefore = spoken.length;
           engine.advance();
           return;
@@ -644,10 +672,11 @@ const stopInRoundTwo = (reason) => ({
           engine.answerRepCheck(answer);
           return;
         }
-        if (tapped && sess.ledger.some(l => l.name === tapped.name) && sess.running) engine.endEarly();
+        if (tapped && sess.ledger.filter(l => l.name === tapped.name).length > tapped.rowsBefore && sess.running) engine.endEarly();
       }
     });
-    const row = s.ledger.find(l => l.name === tapped.name);
+    // The LAST row of that name: round 16's warm-up runs the same move twice.
+    const row = [...s.ledger].reverse().find(l => l.name === tapped.name);
     return { tapped, asked, card, html, row, said: spoken.slice(spokenBefore) };
   };
 
@@ -767,10 +796,19 @@ const stopInRoundTwo = (reason) => ({
   ok(/Round 2 of 3/.test(second.roundLine), "in round two the line says so: " + second.roundLine);
   ok(paint(second.roundDots).join(",") === "mint,accent,hollow",
      "and the dots read counted, in progress, to come: " + paint(second.roundDots).join(","));
-  ok(after, "the run went on past the main block");
-  ok(after.roundLine === "Main · 3 of 3 done", "after main the line gives main's verdict: " + after.roundLine);
-  ok(paint(after.roundDots).join(",") === "mint,mint,mint",
-     "with every counted round green: " + paint(after.roundDots).join(","));
+  /* Round 16: the main set is the day's last block (no prep, finisher or
+     skill block after it), so there is no "after main" screen to read on this
+     plan. The check stays for a plan that has one. */
+  const blockAfterMain = engine.assembleCircuits(timedDay, "green")
+    .some((c, i, all) => c.block !== "main" && all.slice(0, i).some(x => x.block === "main"));
+  if (blockAfterMain) {
+    ok(after, "the run went on past the main block");
+    ok(after.roundLine === "Main · 3 of 3 done", "after main the line gives main's verdict: " + after.roundLine);
+    ok(paint(after.roundDots).join(",") === "mint,mint,mint",
+       "with every counted round green: " + paint(after.roundDots).join(","));
+  } else {
+    ok(!after, "main is the last block of this plan — nothing runs after it");
+  }
   engine.exitSession();
 }
 
@@ -1023,9 +1061,14 @@ const stopInRoundTwo = (reason) => ({
 
   /* Asset paths are not copy: assets/exercises/<name>.webp is a filename on
      disk, not a word she reads. Strip src/href before matching. */
-  const moveNames = Object.values(data.DAYS)
+  // Round 16: days list stations by key, so the names are read off every
+  // step and round variant of the plan (store.allPlanMoves), longest first so
+  // "Split-Stance Pallof Press" is struck before "Pallof Press".
+  const moveNames = [...new Set(Object.values(data.DAYS)
     .flatMap(d => Object.values(d.blocks || {}).flat().concat(d.prepMenu || [], d.recovery || []))
-    .map(e => e && e.name).filter(Boolean);
+    .map(e => e && e.name).filter(Boolean)
+    .concat(store.allPlanMoves().map(([, ex]) => ex && ex.name).filter(Boolean)))]
+    .sort((x, y) => y.length - x.length);
   const copyOnly = (html) => moveNames.reduce(
     (t, n) => t.split(n).join(" "),
     String(html).replace(/(?:src|href|data-fallback)="[^"]*"/g, ""));
@@ -1278,6 +1321,43 @@ const stopInRoundTwo = (reason) => ({
     ok(row2 && row2.status === "done" && row2.repsCounted === q.totalReps,
        "and stopping when she chose still counts as done in full (" + (row2 || {}).repsCounted + " of " + q.totalReps + ")");
   }
+}
+
+// ROUND 16 (R1 A): a counted station's reminder countdown. At zero it says
+// "Time" once; it never ends the move (the count runs on, she taps Done), and
+// paused time does not run it down. Shortened to 4 s here so the coach's count
+// outlasts it; the station's real length is restored after.
+{
+  const day = Object.keys(data.DAYS).find(k => Object.values(data.DAYS[k].blocks || {}).some(l => (l || []).some(e => e && e.remindSecs > 0)));
+  ok(!!day, "R1: the week has a counted station with a reminder");
+  const mv = Object.values(data.DAYS[day].blocks).flat().find(e => e && e.remindSecs > 0);
+  const keep = mv.remindSecs;
+  mv.remindSecs = 4;
+  try {
+    let min = Infinity; const zero = new Set();
+    let pausedAt = null, leftAtPause = null, drift = false, pausedOnce = false;
+    const timeBefore = spoken.filter(t => /^Time\./.test(t)).length;
+    await runSession({ dayKey: day, light: "green" }, { onTick: (ms, s) => {
+      if (s.phase === "repcheck") engine.answerRepCheck("all");
+      if (!s.currentEx || s.currentEx.name !== mv.name || s.remindLeft == null) return;
+      // Pause 10 s in the first round, as soon as the count has begun.
+      if (!pausedOnce && s.phase === "reps" && s.remindLeft === 4 && !s.paused) { pausedOnce = true; pausedAt = ms; leftAtPause = s.remindLeft; engine.togglePause(); return; }
+      if (pausedAt != null && s.paused) {
+        if (s.remindLeft !== leftAtPause) drift = true;
+        if (ms - pausedAt >= 10000) { pausedAt = null; engine.togglePause(); }
+        return;
+      }
+      min = Math.min(min, s.remindLeft);
+      if (s.remindLeft === 0) zero.add(s.phase);
+    } });
+    ok(pausedOnce, "R1: the pause happened inside the count");
+    ok(!drift, "R1: a pause does not run the reminder down");
+    ok(min === 0 && zero.has("reps"), "R1: the reminder reaches zero while the count is still running");
+    const said = spoken.filter(t => /^Time\./.test(t)).length - timeBefore;
+    ok(said >= 1 && said <= 3, "R1: \"Time\" is said once per round (" + said + ")");
+    const rows = store.loadSessions().at(-1).ledger.filter(r => r.name === mv.name);
+    ok(rows.length === 3 && rows.every(r => r.status === "done"), "R1: the reminder never ends the move — every round is done");
+  } finally { mv.remindSecs = keep; }
 }
 
 console.log("✓ session safety passed (" + passed + " assertions)");

@@ -7,7 +7,7 @@
 import { DAY_MS, todayISODate, edmontonISO, edmontonWeekISODates } from "./util.js";
 import { STORAGE_KEYS as K, ATHLETE_DEFAULT, LEGACY_ATHLETE, BACKUP_APP, LORE_TRANSFER_FIELD, COPY } from "./sport.js";
 export { LEGACY_ATHLETE, BACKUP_APP };
-import { DAYS, PRIZE_POOL, levelCost, LADDER, RANK_LORE, VALGUS_FLOOR, TRAINING_QS, KID_COACHING, SESSION_QUIZ } from "./data.js";
+import { DAYS, PRIZE_POOL, levelCost, LADDER, RANK_LORE, VALGUS_FLOOR, TRAINING_QS, KID_COACHING, SESSION_QUIZ, STEPS, MORNING, entryVariants } from "./data.js";
 import { outcomeOf, deriveSessionOutcome, OUTCOME_VERSION, roundPayCredit, workoutDate,
          dayRecords, scheduleStreak, longestScheduleStreak } from "./outcome.js";
 
@@ -21,6 +21,7 @@ export const LS_READINESS_LOG = K.readinessLog; // every check, kept as history
 export const LS_DAYPROG       = K.dayProgress;
 export const LS_LEARNING      = K.learning;
 export const LS_LADDER        = K.ladder;
+export const LS_STEPS         = K.stationSteps;
 export const LS_QUIZ          = K.quiz;
 export const LS_GATE          = K.gate;
 export const LS_SESSIONS      = K.sessions;
@@ -793,6 +794,48 @@ export function creditValgusWeek(entry) {
 export function loadLadderRungs() { return readStorage(LS_LADDER, {}); }
 export function saveLadderRungs(r) { writeStorage(LS_LADDER, r); }
 
+/* ---- STATION STEPS (round 16) ---------------------------------------------
+   Each movement of the plan has five steps (STEPS in js/data.js). A grown-up
+   sets her step per movement; the app never moves it by itself. She can ASK to
+   step up from the finish screen; the ask waits here until a grown-up answers.
+   Shape: { levels: { skips: 2, … }, asks: { skips: "2026-12-07T…", … } }.
+   A movement with no stored level is at step 1. */
+export const STEP_MAX = 5;
+function readSteps() {
+  const v = readStorage(LS_STEPS, null);
+  return { levels: { ...((v && v.levels) || {}) }, asks: { ...((v && v.asks) || {}) } };
+}
+export function loadStationSteps() { return readSteps(); }
+export function stationStep(key) {
+  const n = Number(readSteps().levels[key]);
+  return Number.isFinite(n) && n >= 1 ? Math.min(STEP_MAX, Math.floor(n)) : 1;
+}
+export function setStationStep(key, step) {
+  const s = readSteps();
+  s.levels[key] = Math.max(1, Math.min(STEP_MAX, Math.floor(Number(step) || 1)));
+  // A level set by a grown-up answers any ask for that movement.
+  delete s.asks[key];
+  writeStorage(LS_STEPS, s);
+}
+/* Her ask: one or more movements she thinks she is ready to step up. A
+   movement already at step 5 cannot be asked for. */
+export function askStepUp(keys, at = new Date().toISOString()) {
+  const s = readSteps();
+  (keys || []).forEach(k => {
+    if (!k) return;
+    const cur = Number(s.levels[k]) || 1;
+    if (cur < STEP_MAX) s.asks[k] = at;
+  });
+  writeStorage(LS_STEPS, s);
+}
+export function answerStepUp(key, approve) {
+  const s = readSteps();
+  if (!s.asks[key]) return;
+  delete s.asks[key];
+  if (approve) s.levels[key] = Math.min(STEP_MAX, (Number(s.levels[key]) || 1) + 1);
+  writeStorage(LS_STEPS, s);
+}
+
 /* ---- learning records + quiz ---- */
 
 /* Quiz blob. `items` is the per-MOVE mastery record the grown-up analytics
@@ -870,14 +913,33 @@ export function quizXpLeftToday(quiz) {
   return Math.max(0, QXP_DAILY_CAP - quizXpToday(quiz));
 }
 
+/* EVERY MOVE OF THE PLAN, as [block, move] pairs in week order: each day's
+   blocks (a station at every one of its steps, a per-round station at every
+   round), its prep and recovery lists, then the morning stretch. The one list
+   the dictionary readers walk — quiz deck, move library, form checks — so a
+   move added to the plan reaches all of them. Duplicates are left in; each
+   reader keeps the first by name. */
+export function allPlanMoves() {
+  const out = [];
+  const add = (block, list) => (list || []).forEach(e =>
+    entryVariants(e, STEPS || {}).forEach(ex => { if (ex && ex.name) out.push([block, ex]); }));
+  Object.values(DAYS).forEach(day => {
+    Object.entries(day.blocks || {}).forEach(([key, list]) => add(key, list));
+    add("prep", day.prepMenu);
+    add("recovery", day.recovery);
+    add("recovery", day.recoveryHolds);
+  });
+  add("morning", MORNING);
+  return out;
+}
+
 /* Every move the app can ask about, de-duplicated across the week. */
 let _movePoolCache = null;
 export function movePool() {
   if (_movePoolCache) return _movePoolCache;
   const seen = {}, pool = [];
-  Object.values(DAYS).forEach(day => {
-    const blocks = day.blocks || {}; const rec = day.recovery || [];
-    [].concat(...Object.values(blocks), day.prepMenu || [], rec).forEach(ex => {
+  {
+    allPlanMoves().forEach(([, ex]) => {
       if (!ex || !ex.name || seen[ex.name]) return; seen[ex.name] = true;
       /* KID_COACHING first. `parentWatch` and `redFlag` are written for a
          grown-up watching from the side, and asked to the kid they produced
@@ -900,7 +962,7 @@ export function movePool() {
                   // cue card can say why the cue matters instead of repeating it.
                   transfer: ex.transfer || "" });
     });
-  });
+  }
   _movePoolCache = pool; return pool;
 }
 
@@ -1228,7 +1290,7 @@ export function sessionRoundCredit(entry) {
    dayRoundsPlanned below is for. */
 export function sessionRoundsPlanned(entry) {
   if (!entry) return 0;
-  if (entry.sessionType === "recovery" || entry.sessionType === "spa") return 0;
+  if (entry.sessionType === "recovery" || entry.sessionType === "spa" || entry.sessionType === "morning") return 0;
   if (entry.mini || entry.sessionType === "mini") return 1;
   if (Number.isFinite(entry.roundsPlanned)) return Math.min(3, Math.max(0, entry.roundsPlanned));
   return Math.min(3, Math.max(1, entry.roundsDone || 1));
@@ -1246,7 +1308,7 @@ export function sessionRoundsPlanned(entry) {
    the same number anyway; only a resume can tell them apart. */
 export function dayRoundsPlanned(entry) {
   if (!entry) return 0;
-  if (entry.sessionType === "recovery" || entry.sessionType === "spa") return 0;
+  if (entry.sessionType === "recovery" || entry.sessionType === "spa" || entry.sessionType === "morning") return 0;
   if (entry.mini || entry.sessionType === "mini") return 1;
   if (Number.isFinite(entry.dayRoundsPlanned)) {
     return Math.min(3, Math.max(0, entry.dayRoundsPlanned));
@@ -1296,8 +1358,14 @@ export { outcomeOf, deriveSessionOutcome, OUTCOME_VERSION };
    and a safety stop pays nothing at all. */
 export function xpForSession(entry) {
   if (!entry) return 0;
-  if (entry.sessionType === "spa" || entry.session === "spa" || entry.spa) return 0;
+  if (entry.sessionType === "spa" || entry.session === "spa" || entry.spa) {
+    // Round 16 (R2): Sunday recovery saved under the new rule pays the show-up
+    // credit, as a weekday recovery does. Older Sundays stay at 0.
+    return entry.careXp && !entry.safetyStop ? XP_SHOWED_UP : 0;
+  }
   if (entry.safetyStop) return 0;
+  // Round 16 morning stretch: the show-up credit, once a day (settledDayXp).
+  if (entry.sessionType === "morning") return morningPays(entry) ? XP_SHOWED_UP : 0;
   if (entry.xpVersion !== XP_VERSION) {
     if (entry.xpVersion === 4) return SESSION_XP[sessionRounds(entry)];
     const moves = (entry.perExercise && entry.perExercise.length) ||
@@ -1308,8 +1376,8 @@ export function xpForSession(entry) {
   // flat show-up credit and no round XP: reporting soreness honestly must never
   // cost her, or the readiness check becomes something to lie to. It still buys
   // no training day, no streak and no adherence (see js/outcome.js).
-  // Sunday's scheduled spa day is unchanged at 0 above — it was never a
-  // training day she gave up.
+  // Sunday's scheduled spa day is priced above: 90 for a row saved under the
+  // round 16 rule (careXp), 0 for older rows — it was never a training day.
   if (entry.sessionType === "recovery") return XP_SHOWED_UP;
   // The authority decides what is payable, not a bare "was there a done row".
   // A practice / try-it row can carry a full ledger and must still pay nothing.
@@ -2089,6 +2157,12 @@ export function quizXpFromLedger(quiz) {
 
    Sessions are aggregated by WORKOUT first, so the two fragments of a day
    trained in two goes are the same workout and cannot each claim a day. */
+/* A morning stretch pays when she did some of it and it did not end on pain. */
+export function morningPays(s) {
+  return !!(s && s.sessionType === "morning" && !s.safetyStop && !s.practice
+    && (s.ledger || []).some(l => l && l.status !== "skipped"));
+}
+
 export function settledDayXp(sessions, opts = {}) {
   const byDate = new Map();
   (sessions || []).forEach(s => {
@@ -2100,7 +2174,12 @@ export function settledDayXp(sessions, opts = {}) {
   });
   let events = null;
   const out = [];
-  byDate.forEach((rows, date) => {
+  byDate.forEach((allRows, date) => {
+    /* ROUND 16: the morning stretch is its own line — 90 XP once a date, on top
+       of the training day and outside its cap. Its rows never reach the day
+       record (see dayRecords). */
+    const morningXp = allRows.some(morningPays) ? XP_SHOWED_UP : 0;
+    const rows = allRows.filter(s => s.sessionType !== "morning");
     /* Only rows priced by the CURRENT rules are capped. A legacy row carries a
        stamp from a formula that had no daily ceiling and no rounds-planned to
        derive one from, so dayXpCap reads 90 for it and capping would quietly
@@ -2137,9 +2216,9 @@ export function settledDayXp(sessions, opts = {}) {
     }
     const carried = legacy.reduce((sum, s) => sum + sessionXp(s), 0);
     out.push({
-      date, cap, claimed, carried,
+      date, cap: cap + morningXp, claimed: claimed + morningXp, carried,
       capped: claimed > cap,
-      settled: Math.min(claimed, cap) + carried
+      settled: Math.min(claimed, cap) + carried + morningXp
     });
   });
   return out.sort((a, b) => a.date.localeCompare(b.date));
@@ -2456,7 +2535,7 @@ export const BACKUP_SCHEMA = 1;
 export const PROFILE_KEYS = [
   SETTINGS_KEY, PROGRESS_KEY, SKIP_HISTORY_KEY, ENGAGE_KEY, LS_READINESS, LS_READINESS_LOG, LS_DAYPROG,
   LS_LEARNING, LS_LADDER, LS_QUIZ, LS_GATE, LS_SESSIONS, LS_TRACKER, LS_EVENTS,
-  LS_PRLOG, LS_JOURNEY, LS_FORMCHECK
+  LS_PRLOG, LS_JOURNEY, LS_FORMCHECK, LS_STEPS
 ];
 
 /* True when nothing in the saved settings differs from the shipped defaults. */

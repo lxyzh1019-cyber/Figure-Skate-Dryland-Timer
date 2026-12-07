@@ -15,7 +15,7 @@
    here meets the floor outright, and a new exception has to be a named,
    approved design exception in DESIGN_TAP below. */
 import fs from "node:fs";
-import { engine, store, data, tvm, gvm, gscreen, rvm, rscreen, pvm, pscreen, svm, sscreen, tscreen, overlays, runSession } from "./harness.mjs";
+import { engine, store, data, util, tvm, gvm, gscreen, rvm, rscreen, pvm, pscreen, svm, sscreen, tscreen, overlays, runSession } from "./harness.mjs";
 const shell = await import(new URL("../screens/shell.js", import.meta.url).href);
 
 let passed = 0;
@@ -423,13 +423,38 @@ const FINISH = {
                       quizFeedback: "Nailed it!", quizFeedbackColor: "var(--mint-ink)", quizWhy: "Because." },
   explore:          { ...finishVm, completionKey: "explore", completionState: "explore", explore: true, completionNote: "",
                       showCompletionExtras: false, showReflection: false, showRoundsLine: false,
-                      notFull: [], roundShortNotes: [], allInFull: false, xpLine: "" }
+                      notFull: [], roundShortNotes: [], allInFull: false, xpLine: "" },
+  /* Round 16: the step-up window (picks open, and sent), and the stretch's own
+     finish with "Keep going" into the training. */
+  "step ask":       { ...finishVm, completionKey: "complete", completionState: "complete", completionNote: "",
+                      notFull: [], roundShortNotes: [], allInFull: true, moveReviewOpen: false,
+                      stepAsk: { sent: false, anyPicked: true, moves: [
+                        { key: "front", label: "Front", name: "Dead Bug Ball Squeeze Hold", step: 1, asked: false, picked: true },
+                        { key: "hip", label: "Hip", name: "Glute Bridge Hold", step: 2, asked: false, picked: false }] } },
+  "step ask sent":  { ...finishVm, completionKey: "complete", completionState: "complete", completionNote: "",
+                      notFull: [], roundShortNotes: [], allInFull: true, moveReviewOpen: false,
+                      stepAsk: { sent: true, anyPicked: false, moves: [
+                        { key: "front", label: "Front", name: "Dead Bug Ball Squeeze Hold", step: 1, asked: true, picked: true }] } },
+  stretch:          { ...finishVm, completionKey: "stretch", completionState: "complete", completionNote: "",
+                      notFull: [], roundShortNotes: [], allInFull: true, moveReviewOpen: false, showRoundsLine: false,
+                      chainNext: true }
 };
 const at = (html, marker) => html.indexOf(marker);
+ok(/data-action="toggleStepAsk"/.test(sscreen.sessionScreen(FINISH["step ask"]))
+   && /data-action="sendStepAsk"/.test(sscreen.sessionScreen(FINISH["step ask"])),
+   "the step-up window draws its chips and its Send button");
+ok(/data-action="goChainNext"/.test(sscreen.sessionScreen(FINISH.stretch)), "the stretch's finish offers Keep going");
 for (const [st, vm] of Object.entries(FINISH)) {
   const html = sscreen.sessionScreen(vm);
   clean("finish " + st, html, { kid: true });
-  const back = tags(html).find(t => t.tag === "button" && t.action === "exitSession");
+  /* Round 16: on the stretch's finish (vm.chainNext) the main action is
+     "Keep going" into the training, and Back to Today steps down to neutral. */
+  const back = tags(html).find(t => t.tag === "button" && t.action === (vm.chainNext ? "goChainNext" : "exitSession"));
+  if (vm.chainNext) {
+    const home = tags(html).find(t => t.tag === "button" && t.action === "exitSession");
+    ok(home && /background:var\(--btn-neutral-bg/.test(home.style) && pxOf(home.style, "min-height") >= KID_TAP_MIN,
+       "finish " + st + ": Back to Today is still there, on the neutral slot");
+  }
   ok(back && pxOf(back.style, "min-height") >= DONE_TAP_MIN && pxOf(back.style, "font-size") === 22 && /font-weight:900/.test(back.style)
      && /background:var\(--btn-primary-bg,var\(--action-bg\)\)/.test(back.style) && /color:var\(--btn-primary-text,var\(--action-text\)\)/.test(back.style),
      "finish " + st + ": the last button is 64px, 22px weight 900, on the main-colour (btn-primary) slots");
@@ -529,6 +554,19 @@ const today = Object.keys(data.DAYS).find(k => !data.DAYS[k].spa);
 const tv = tvm.buildTodayVM({ selectedDay: today, expanded: {}, isWide: true });
 const wideHtml = tscreen.todayWide(tv);
 clean("today", wideHtml, { kid: true });
+/* Round 16: TODAY's own card carries the three parts (Stretch · Warm-up · Main
+   set) and the stretch rules, at every layout. */
+{
+  const tk = util.edmontonDayKey();
+  for (const [lay, wide] of [["wide", true], ["narrow", false]]) {
+    const v = tvm.buildTodayVM({ selectedDay: tk, expanded: {}, isWide: wide });
+    const h = wide ? tscreen.todayWide(v) : tscreen.todayNarrow(v);
+    if (data.DAYS[tk].spa) continue;
+    ok(/data-today-parts="1"/.test(h) && (h.match(/data-part="/g) || []).length === 3,
+       "today " + lay + ": the card lists the three parts");
+    clean("today parts " + lay, h, { kid: true });
+  }
+}
 for (const [name, html] of [["wide", wideHtml], ["narrow", tscreen.todayNarrow({ ...tvm.buildTodayVM({ selectedDay: today, expanded: {}, isWide: false }) })]]) {
   const map = section(html, 'id="journey-map-card"');
   ok(map.length > 0, "journey map " + name + ": found on Today");
@@ -742,6 +780,18 @@ progressChecks("with data");
 ok(tags(drawP("roomy").html).filter(t => t.tag === "button" && t.action === "redeemPrize").every(t => pxOf(t.style, "min-height") >= KID_TAP_MIN),
    "progress with data: Redeem is a 56px button");
 
+/* Round 16: the Station steps card, with an ask waiting, at the grown-up floor. */
+{
+  store.askStepUp(["front"]);
+  for (const wide of [true, false]) {
+    const html = gscreen.grownupScreen({ ...gvm.buildGrownupVM({ gsScope: "week", grownupTab: "coaching", isWide: wide }), grownupUnlocked: true });
+    ok(/Station steps/.test(html) && /data-action="approveStepUp"/.test(html) && /data-action="declineStepUp"/.test(html)
+       && /data-action="setStationStep"/.test(html), "the Coaching tab has the Station steps card with Approve / Not yet");
+    clean("grownup station steps " + (wide ? "wide" : "narrow"), html, { kid: false });
+  }
+  store.answerStepUp("front", false);
+}
+
 /* ---- 5. THE GROWN-UP ZONE, every tab (PR 6; tap floor 48) --------------- */
 const GU_TABS = ["overview", "analytics", "formcheck", "coaching", "library", "settings"];
 const drawG = (tab, extra = {}) => gscreen.grownupScreen({ ...gvm.buildGrownupVM({ gsScope: "week", grownupTab: tab, isWide: true, ...extra }), grownupUnlocked: true });
@@ -779,9 +829,11 @@ guScan("with data");
 {
   /* A3: the library, one fold per block, the first open, every move kept. */
   const vm = gvm.buildGrownupVM({ gsScope: "week", grownupTab: "library", isWide: true });
+  /* Round 16: days list stations by key, so the week's moves are every step
+     and round variant of the plan, the recovery lists and the morning stretch
+     (store.allPlanMoves — the same reading the library is built from). */
   const flat = new Set();
-  Object.values(data.DAYS).forEach(day => Object.values(day.blocks || {}).flat().concat(day.prepMenu || [], day.recovery || [])
-    .forEach(ex => { if (ex && ex.name) flat.add(ex.name); }));
+  store.allPlanMoves().forEach(([, ex]) => { if (ex && ex.name) flat.add(ex.name); });
   const html = drawG("library");
   const folds = (html.match(/<details data-lib-block="[^"]*"( open)?>/g) || []);
   ok(vm.libraryGroups.length > 1 && folds.length === vm.libraryGroups.length,
@@ -789,9 +841,9 @@ guScan("with data");
   ok(/ open>$/.test(folds[0]) && folds.slice(1).every(f => !/ open>$/.test(f)), "grownup library: the first fold is open, the rest closed");
   ok(vm.libraryGroups.reduce((n, g) => n + g.count, 0) === flat.size && vm.libraryList.length === flat.size
      && (html.match(/▶ Watch the move</g) || []).length === flat.size,
-     "grownup library: every move is kept — " + flat.size + " moves, the old flat count");
+     "grownup library: every move is kept — " + flat.size + " moves, the plan's flat count");
   ok(vm.libraryGroups.every(g => g.label === (data.BLOCK_LABEL[g.block] || g.block)), "grownup library: each fold is named by BLOCK_LABEL");
-  const order = [...data.BLOCK_ORDER, "prep", "recovery"];
+  const order = [...data.BLOCK_ORDER, "prep", "recovery", "morning"];   // round 16: the morning stretch last
   ok(vm.libraryGroups.every((g, i, a) => i === 0 || order.indexOf(a[i - 1].block) < order.indexOf(g.block)),
      "grownup library: folds in the order a day runs its blocks");
   ok(/<summary style="min-height:48px;[^"]*font-size:15px;/.test(html), "grownup library: each fold's summary is 48px, 15px");

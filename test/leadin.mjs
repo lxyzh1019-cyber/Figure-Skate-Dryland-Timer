@@ -4,18 +4,18 @@
    field is an explicit opt-in per move, never a name rule, so this checks that
    every Skate move that needs it actually carries it — at load, and in the source,
    so a copy of the move added to another day cannot slip through unflagged. */
-import { data } from "../core/test/harness.mjs";
+import { store } from "../core/test/harness.mjs";
 import { readFileSync } from "node:fs";
 
 let passed = 0;
 const ok = (cond, msg) => { if (!cond) throw new Error("FAIL: " + msg); passed++; };
-const NAMES = ["Pull-Up (heavy)", "Scap Pull-Up + Dead Hang"];
+/* Round 16: the week's one hanging move is the pull-up station ("Pull-Ups",
+   3 + 3). The heavy pull-up and the scap pull-up / dead hang left the plan. */
+const NAMES = ["Pull-Ups"];
 
-const moves = [];
-Object.values(data.DAYS).forEach(day => {
-  Object.values(day.blocks || {}).flat().concat(day.prepMenu || [], day.recovery || [])
-    .forEach(ex => ex && ex.name && moves.push(ex));
-});
+// Every move the week can run: each step and round variant of every station,
+// the recovery lists and the morning stretch.
+const moves = store.allPlanMoves().map(([, ex]) => ex).filter(ex => ex && ex.name);
 NAMES.forEach(name => {
   const found = moves.filter(ex => ex.name === name);
   ok(found.length > 0, name + " is in the week");
