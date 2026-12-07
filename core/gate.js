@@ -75,6 +75,9 @@ export const UNGATED_ACTIONS = [
   "reflectNext", "quizPick", "exitSession", "toggleMoveReview",
   // her ask to step up (round 16): stores an ask, changes no step, pays nothing
   "toggleStepAsk", "sendStepAsk",
+  // round 16 PR 2 (D1): she sends the week's report to a grown-up — it opens
+  // her mail app with the report written out, and marks the week sent
+  "sendWeeklyReport",
   "openDetail", "openDetailCur", "openDetailAt", "watchVideo", "closeDetail", "resumeFromDetail",
   // hiding the move panel and opening 👀 "what to watch for": views of her own
   // screen that store nothing. "I need to start over" (askRestart and its
@@ -125,6 +128,9 @@ export const GATE_REASON = {
   approveStepUp:  "answer her step-up ask",
   declineStepUp:  "answer her step-up ask",
   saveTrackerWeek: "record her personal-best numbers",
+  saveSplitCheck: "record her split check",
+  saveParentEmail: "change where the weekly report is emailed",
+  emailReport:    "email her weekly report",
   formCheckPass:  "record a form verdict",
   formCheckFail:  "record a form verdict",
   pickEngagement: "answer the monthly engagement check",

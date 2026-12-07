@@ -435,6 +435,12 @@ const FINISH = {
                       notFull: [], roundShortNotes: [], allInFull: true, moveReviewOpen: false,
                       stepAsk: { sent: true, anyPicked: false, moves: [
                         { key: "front", label: "Front", name: "Dead Bug Hold with a Ball Squeeze", step: 1, asked: true, picked: true }] } },
+  /* Round 16 PR 2 (D1): the send-the-report card on Sunday's finish screen,
+     before the tap and after it ("Mail opened"). */
+  "report send":    { ...finishVm, completionKey: "complete", completionState: "complete", completionNote: "",
+                      notFull: [], roundShortNotes: [], allInFull: true, moveReviewOpen: false, reportSend: { sent: false } },
+  "report sent":    { ...finishVm, completionKey: "complete", completionState: "complete", completionNote: "",
+                      notFull: [], roundShortNotes: [], allInFull: true, moveReviewOpen: false, reportSend: { sent: true } },
   stretch:          { ...finishVm, completionKey: "stretch", completionState: "complete", completionNote: "",
                       notFull: [], roundShortNotes: [], allInFull: true, moveReviewOpen: false, showRoundsLine: false,
                       chainNext: true }
@@ -796,6 +802,49 @@ ok(tags(drawP("roomy").html).filter(t => t.tag === "button" && t.action === "red
     clean("grownup station steps " + (wide ? "wide" : "narrow"), html, { kid: false });
   }
   store.answerStepUp("front", false);
+}
+
+/* Round 16 PR 2: the new cards, inputs and buttons at their floors.
+   Her send button (D1) is a kid button: 56px, 18px. The grown-up's report
+   card, parent email and split check are grown-up controls: 48px, 15px, with
+   inputs 48px tall and 16px text (iPad Safari zooms into anything smaller). */
+{
+  const sendOf = html => tags(html).find(t => t.tag === "button" && t.action === "sendWeeklyReport");
+  const fin = sscreen.sessionScreen(FINISH["report send"]);
+  const b = sendOf(fin);
+  ok(b && pxOf(b.style, "min-height") >= KID_TAP_MIN && pxOf(b.style, "font-size") >= 18, "finish: the send button is 56px, 18px");
+  ok(!sendOf(sscreen.sessionScreen(FINISH["report sent"])) && /Mail opened/.test(sscreen.sessionScreen(FINISH["report sent"])),
+     "finish: after the tap, a short Mail opened note in its place");
+  for (const wide of [true, false]) {
+    const tv = tvm.buildTodayVM({ selectedDay: today, expanded: {}, isWide: wide });
+    const v = { ...tv, todayKey: today, selectedKey: today, reportSend: { label: "📬 Send this week's report to a grown-up" } };
+    const html = wide ? tscreen.todayWide(v) : tscreen.todayNarrow(v);
+    const tb = sendOf(html);
+    ok(tb && pxOf(tb.style, "min-height") >= KID_TAP_MIN && pxOf(tb.style, "font-size") >= 18,
+       "today " + (wide ? "wide" : "narrow") + ": the send button is 56px, 18px");
+    clean("today report send " + (wide ? "wide" : "narrow"), html, { kid: true });
+  }
+  const inputsOf = (html, name) => tags(html).filter(t => t.tag === "input" && new RegExp('data-input="' + name + '"').test(t.open));
+  for (const wide of [true, false]) {
+    const ov = gscreen.grownupScreen({ ...gvm.buildGrownupVM({ gsScope: "week", grownupTab: "overview", isWide: wide }), grownupUnlocked: true });
+    ok(/data-weekly-report="1"/.test(ov), "grownup overview: the Weekly report card is drawn");
+    ["emailReport", "saveParentEmail"].forEach(a => {
+      const t = tags(ov).find(x => x.tag === "button" && x.action === a);
+      ok(t && pxOf(t.style, "min-height") >= ADULT_TAP_MIN && pxOf(t.style, "font-size") >= 15, "grownup overview: " + a + " is 48px, 15px");
+    });
+    const em = inputsOf(ov, "parentEmail");
+    ok(em.length === 1 && /type="email"/.test(em[0].open) && pxOf(em[0].style, "min-height") >= ADULT_TAP_MIN && pxOf(em[0].style, "font-size") >= 16,
+       "grownup overview: the parent email field is an email input, 48px tall, 16px text");
+    clean("grownup weekly report " + (wide ? "wide" : "narrow"), ov, { kid: false });
+    const co = gscreen.grownupScreen({ ...gvm.buildGrownupVM({ gsScope: "week", grownupTab: "coaching", isWide: wide }), grownupUnlocked: true });
+    const sp = inputsOf(co, "split");
+    ok(sp.length === 3 && sp.every(t => /type="number"/.test(t.open) && pxOf(t.style, "min-height") >= ADULT_TAP_MIN && pxOf(t.style, "font-size") >= 16)
+       && ["left", "right", "middle"].every(k => sp.some(t => t.open.includes('data-key="' + k + '"'))),
+       "grownup coaching: three split inputs (left, right, middle), 48px tall, 16px text");
+    const sv = tags(co).find(x => x.tag === "button" && x.action === "saveSplitCheck");
+    ok(sv && pxOf(sv.style, "min-height") >= ADULT_TAP_MIN && pxOf(sv.style, "font-size") >= 15, "grownup coaching: Save split check is 48px, 15px");
+    clean("grownup split check " + (wide ? "wide" : "narrow"), co, { kid: false });
+  }
 }
 
 /* Round 16, decision 1A: the Independence Ladder rates the main set's seven

@@ -63,6 +63,27 @@ export function edmontonWeekISODates() {
 }
 
 
+/* THE WEEKLY REPORT'S WEEK (round 16 PR 2, D1), from an Edmonton date.
+   On a Monday it is the Monday–Sunday just finished; on any other day it is
+   this Monday–Sunday, with whatever has happened up to today. ISO arithmetic
+   at UTC noon, so no device timezone can move a day.
+   Returns { from, to, label } — label like "Dec 7–13, 2026". */
+const MON_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export function reportWeek(todayIso = todayISODate()) {
+  const at = new Date(String(todayIso).slice(0, 10) + "T12:00:00Z");
+  const dow = at.getUTCDay();                    // 0 = Sunday … 6 = Saturday
+  const back = dow === 1 ? 7 : dow === 0 ? 6 : dow - 1;
+  const mon = new Date(at); mon.setUTCDate(at.getUTCDate() - back);
+  const sun = new Date(mon); sun.setUTCDate(mon.getUTCDate() + 6);
+  const iso = d => d.toISOString().slice(0, 10);
+  const md = d => MON_SHORT[d.getUTCMonth()] + " " + d.getUTCDate();
+  const y1 = mon.getUTCFullYear(), y2 = sun.getUTCFullYear();
+  const label = y1 !== y2 ? md(mon) + ", " + y1 + "–" + md(sun) + ", " + y2
+    : mon.getUTCMonth() !== sun.getUTCMonth() ? md(mon) + "–" + md(sun) + ", " + y2
+    : md(mon) + "–" + sun.getUTCDate() + ", " + y2;
+  return { from: iso(mon), to: iso(sun), label };
+}
+
 /* Timer digits: "05" under a minute, "1:05" above. */
 
 /* Always MM:SS. */

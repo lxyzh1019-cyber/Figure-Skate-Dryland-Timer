@@ -22,6 +22,7 @@ export const LS_DAYPROG       = K.dayProgress;
 export const LS_LEARNING      = K.learning;
 export const LS_LADDER        = K.ladder;
 export const LS_STEPS         = K.stationSteps;
+export const LS_SPLIT_CHECK   = K.splitCheck;   // round 16 PR 2: the Saturday split check
 export const LS_QUIZ          = K.quiz;
 export const LS_GATE          = K.gate;
 export const LS_SESSIONS      = K.sessions;
@@ -190,7 +191,12 @@ export const DEFAULT_SETTINGS = {
   heroDecorOn: true,        // ripples / snow behind the hero cards; missing (an old backup) = on
   athleteName: ATHLETE_DEFAULT, // NEW: editable in Grown-up Settings
   prizePool: null,          // NEW: null = default PRIZE_POOL
-  cloudMirror: true         // NEW: privacy — mirror completed sessions to Firestore
+  cloudMirror: true,        // NEW: privacy — mirror completed sessions to Firestore
+  /* Round 16 PR 2 (D2): where the weekly report goes — a grown-up enters it
+     in the Grown-up Zone; empty leaves the mail's To for them to fill. */
+  parentEmail: "",
+  /* Round 16 PR 2 (D1): report weeks she has sent herself, Monday ISO → time. */
+  reportSent: {}
 };
 
 /* ---- looking at the moves is not a mode -----------------------------------
@@ -550,17 +556,22 @@ function writeReadinessLog(rows) {
   return trimmed;
 }
 
+/* Round 16 PR 2 (D5): a check that ended on "Stop — back to Today" is kept
+   too, as `ended: "stop"` — no session ran, so it has no final light, and a
+   stop is always worth a grown-up's attention. */
 export function appendReadinessLog(check) {
+  const stop = check.ended === "stop";
   const row = {
     at: Date.now(),
     answers: { ...(check.answers || {}) },
     zoneSev: { ...(check.zoneSev || {}) },
     severity: check.severity ?? null,
     suggestedLight: check.suggestedLight || check.light || "green",
-    finalLight: check.light || null,
+    finalLight: stop ? null : (check.light || null),
     wasOverridden: !!check.overridden,
     resultSource: check.resultSource || null,
-    abnormal: isAbnormalCheck(check)
+    abnormal: stop || isAbnormalCheck(check),
+    ...(stop ? { ended: "stop" } : {})
   };
   writeReadinessLog([...loadReadinessLog(), row]);
   return row;
@@ -572,6 +583,8 @@ export function stampReadinessOutcome(finalLight, wasOverridden) {
   const rows = loadReadinessLog();
   if (!rows.length) return null;
   const last = rows[rows.length - 1];
+  // A stop check ran no session: a later session's light is not its outcome.
+  if (last.ended === "stop") return null;
   last.finalLight = finalLight || last.finalLight;
   last.wasOverridden = !!wasOverridden;
   writeReadinessLog(rows);
@@ -798,13 +811,27 @@ export function saveLadderRungs(r) { writeStorage(LS_LADDER, r); }
    Each movement of the plan has five steps (STEPS in js/data.js). A grown-up
    sets her step per movement; the app never moves it by itself. She can ASK to
    step up from the finish screen; the ask waits here until a grown-up answers.
-   Shape: { levels: { skips: 2, … }, asks: { skips: "2026-12-07T…", … } }.
-   A movement with no stored level is at step 1. */
+   Shape: { levels: { skips: 2, … }, asks: { skips: "2026-12-07T…", … },
+            log: [{ at, key, from, to, kind }] }.
+   A movement with no stored level is at step 1.
+
+   THE LOG (round 16 PR 2, D4) is what the weekly report reads: one row per
+   step a grown-up moves ("set", "approved"), per movement she asks for
+   ("asked") and per ask answered "notyet". `from → to` is the step move, or
+   for an ask and its "not yet" the step she asked to go up from and to — the
+   step itself stays at `from`. Newest STEP_LOG_CAP rows are kept. */
 export const STEP_MAX = 5;
+const STEP_LOG_CAP = 200;
 function readSteps() {
   const v = readStorage(LS_STEPS, null);
-  return { levels: { ...((v && v.levels) || {}) }, asks: { ...((v && v.asks) || {}) } };
+  return { levels: { ...((v && v.levels) || {}) }, asks: { ...((v && v.asks) || {}) },
+           log: Array.isArray(v && v.log) ? v.log.slice() : [] };
 }
+function logStep(s, key, from, to, kind, at = new Date().toISOString()) {
+  s.log.push({ at, key, from, to, kind });
+  if (s.log.length > STEP_LOG_CAP) s.log = s.log.slice(s.log.length - STEP_LOG_CAP);
+}
+const levelOf = (s, key) => { const n = Number(s.levels[key]); return Number.isFinite(n) && n >= 1 ? Math.min(STEP_MAX, Math.floor(n)) : 1; };
 export function loadStationSteps() { return readSteps(); }
 export function stationStep(key) {
   const n = Number(readSteps().levels[key]);
@@ -812,7 +839,9 @@ export function stationStep(key) {
 }
 export function setStationStep(key, step) {
   const s = readSteps();
+  const from = levelOf(s, key);
   s.levels[key] = Math.max(1, Math.min(STEP_MAX, Math.floor(Number(step) || 1)));
+  if (s.levels[key] !== from) logStep(s, key, from, s.levels[key], "set");
   // A level set by a grown-up answers any ask for that movement.
   delete s.asks[key];
   writeStorage(LS_STEPS, s);
@@ -823,8 +852,8 @@ export function askStepUp(keys, at = new Date().toISOString()) {
   const s = readSteps();
   (keys || []).forEach(k => {
     if (!k) return;
-    const cur = Number(s.levels[k]) || 1;
-    if (cur < STEP_MAX) s.asks[k] = at;
+    const cur = levelOf(s, k);
+    if (cur < STEP_MAX) { s.asks[k] = at; logStep(s, k, cur, cur + 1, "asked", at); }
   });
   writeStorage(LS_STEPS, s);
 }
@@ -832,8 +861,68 @@ export function answerStepUp(key, approve) {
   const s = readSteps();
   if (!s.asks[key]) return;
   delete s.asks[key];
-  if (approve) s.levels[key] = Math.min(STEP_MAX, (Number(s.levels[key]) || 1) + 1);
+  const from = levelOf(s, key);
+  if (approve) s.levels[key] = Math.min(STEP_MAX, from + 1);
+  logStep(s, key, from, Math.min(STEP_MAX, from + 1), approve ? "approved" : "notyet");
   writeStorage(LS_STEPS, s);
+}
+
+/* ---- THE SPLIT CHECK (round 16 PR 2, D3) ---------------------------------
+   On Saturday a grown-up measures her splits after the morning stretch: left
+   front, right front and middle, in cm from the hips to the floor. One entry
+   per date (a second save that day replaces it); a blank field is null.
+   Shape: { entries: [{ iso, left, right, middle }] }, oldest first. Kept on
+   the device and in the backup, like the PR board. */
+export const SPLIT_FIELDS = ["left", "right", "middle"];
+const splitCm = v => {
+  if (v == null || String(v).trim() === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 10) / 10 : null;
+};
+const cleanSplitEntries = list => (Array.isArray(list) ? list : [])
+  .filter(e => e && /^\d{4}-\d{2}-\d{2}$/.test(String(e.iso)))
+  .map(e => ({ iso: e.iso, left: splitCm(e.left), right: splitCm(e.right), middle: splitCm(e.middle) }));
+export function loadSplitCheck() {
+  const v = readStorage(LS_SPLIT_CHECK, null);
+  return { entries: cleanSplitEntries(v && v.entries).sort((a, b) => a.iso.localeCompare(b.iso)) };
+}
+/* Returns the saved entry, or null when every field was blank (nothing to keep). */
+export function saveSplitCheck(values, iso = todayISODate()) {
+  const entry = { iso, left: splitCm(values && values.left), right: splitCm(values && values.right), middle: splitCm(values && values.middle) };
+  if (SPLIT_FIELDS.every(k => entry[k] === null)) return null;
+  const entries = loadSplitCheck().entries.filter(e => e.iso !== iso);
+  entries.push(entry);
+  entries.sort((a, b) => a.iso.localeCompare(b.iso));
+  return writeStorage(LS_SPLIT_CHECK, { entries }) ? entry : null;
+}
+/* A restore adds the dates this device does not have; a date it has wins. */
+function mergeSplitCheck(incoming) {
+  const local = loadSplitCheck().entries;
+  const have = new Set(local.map(e => e.iso));
+  const added = cleanSplitEntries(incoming && incoming.entries).filter(e => !have.has(e.iso));
+  if (!added.length) return false;
+  writeStorage(LS_SPLIT_CHECK, { entries: local.concat(added).sort((a, b) => a.iso.localeCompare(b.iso)) });
+  return true;
+}
+
+/* ---- THE WEEKLY REPORT'S SEND MARK (round 16 PR 2, D1) -------------------
+   Her own "send this week's report" button hides once she has tapped it for
+   that report week. Keyed by the week's Monday. */
+export function reportSentFor(mondayIso) {
+  const m = settings.reportSent;
+  return !!(m && typeof m === "object" && m[mondayIso]);
+}
+export function markReportSent(mondayIso, at = Date.now()) {
+  const m = { ...((settings.reportSent && typeof settings.reportSent === "object") ? settings.reportSent : {}) };
+  m[mondayIso] = at;
+  // Keep the last year of marks; older ones can never be asked about again.
+  const keys = Object.keys(m).sort();
+  keys.slice(0, Math.max(0, keys.length - 60)).forEach(k => { delete m[k]; });
+  updateSettings({ reportSent: m });
+}
+/* Was a Sunday recovery saved for this Edmonton date? A practice run never counts. */
+export function sundayRecoveryDone(iso) {
+  return loadSessions().some(s => s && !s.practice && s.sessionType === "spa" && workoutDate([s]) === iso);
 }
 
 /* ---- learning records + quiz ---- */
@@ -2535,7 +2624,7 @@ export const BACKUP_SCHEMA = 1;
 export const PROFILE_KEYS = [
   SETTINGS_KEY, PROGRESS_KEY, SKIP_HISTORY_KEY, ENGAGE_KEY, LS_READINESS, LS_READINESS_LOG, LS_DAYPROG,
   LS_LEARNING, LS_LADDER, LS_QUIZ, LS_GATE, LS_SESSIONS, LS_TRACKER, LS_EVENTS,
-  LS_PRLOG, LS_JOURNEY, LS_FORMCHECK, LS_STEPS
+  LS_PRLOG, LS_JOURNEY, LS_FORMCHECK, LS_STEPS, LS_SPLIT_CHECK
 ];
 
 /* True when nothing in the saved settings differs from the shipped defaults. */
@@ -2641,6 +2730,10 @@ export function importProfileData(payload, opts = {}) {
   if (Array.isArray(d[LS_READINESS_LOG])) {
     if (mergeReadinessLog(d[LS_READINESS_LOG])) result.filled.push(LS_READINESS_LOG);
   }
+  // The split checks fill in by date (round 16 PR 2).
+  if (d[LS_SPLIT_CHECK] && typeof d[LS_SPLIT_CHECK] === "object") {
+    if (mergeSplitCheck(d[LS_SPLIT_CHECK])) result.filled.push(LS_SPLIT_CHECK);
+  }
   // The athlete registry rides on the payload (it is not per-athlete storage),
   // so a second athlete's backup can be reconstituted on a clean device.
   if (payload.profiles && Array.isArray(payload.profiles.list)) {
@@ -2648,7 +2741,7 @@ export function importProfileData(payload, opts = {}) {
   }
 
   PROFILE_KEYS.forEach(k => {
-    if (k === LS_SESSIONS || k === LS_JOURNEY || k === LS_QUIZ || k === LS_READINESS_LOG || d[k] === undefined) return;
+    if (k === LS_SESSIONS || k === LS_JOURNEY || k === LS_QUIZ || k === LS_READINESS_LOG || k === LS_SPLIT_CHECK || d[k] === undefined) return;
     // Settings are the exception to "fill only what's missing": migrate() always
     // writes them, so they'd never look missing. Untouched defaults count as
     // empty — a fresh device gets her name, rest times and prize pool back, and

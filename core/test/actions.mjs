@@ -123,7 +123,8 @@ const main   = await import(base + "main.js");
 const rvm    = await import(base + "vm/readiness.js");
 const data   = await import(base + "data.js");
 // Only today's card trains (D13, Oct 2026): a GO is for today.
-const TODAY  = (await import(base + "util.js")).edmontonDayKey();
+const util   = await import(base + "util.js");
+const TODAY  = util.edmontonDayKey();
 const tvm    = await import(base + "vm/today.js");
 const svm    = await import(base + "vm/session.js");
 const sscreen= await import(base + "screens/session.js");
@@ -407,7 +408,9 @@ const snapshot = () => JSON.stringify({
   tracker: store.loadTracker(), journey: store.loadJourney(),
   verdicts: store.formVerdicts(),
   sessions: store.loadSessions().length, profile: store.activeProfileId(),
-  steps: store.loadStationSteps()
+  steps: store.loadStationSteps(),
+  // Round 16 PR 2: the split checks, the parent email (in settings, above) and the step log (in steps).
+  split: store.loadSplitCheck(), parentEmail: store.settings.parentEmail, stepLog: store.loadStationSteps().log
 });
 /* Arguments that would really change something, so "nothing happened" means the
    guard stopped it rather than the argument being inert. */
@@ -417,13 +420,21 @@ const ARG = {
   setStationStep: "front|3", approveStepUp: "front", declineStepUp: "front",
   pickEngagement: "yes", restorePrize: "some-id", removePrizePoolItem: "0",
   pickAthlete: "someone-else", renameAthlete: "Hacked", nav: "grownup",
-  rPickLight: "green", restoreBackup: null
+  rPickLight: "green", restoreBackup: null,
+  // Round 16 PR 2: values that would really be saved.
+  saveSplitCheck: "18|21|30", saveParentEmail: "parent@example.com"
 };
 const gatedNames = main.actionNames().filter(n => !gate.UNGATED_ACTIONS.includes(n));
 ok(gatedNames.length > 20, "there are " + gatedNames.length + " gated actions to check");
 // Round 16: the step actions are on the list — a grown-up's call, never hers.
 ["setStationStep", "approveStepUp", "declineStepUp"].forEach(n =>
   ok(gatedNames.includes(n), n + " is gated"));
+// Round 16 PR 2: the grown-up's report controls are gated, with a reason; her send is not.
+["saveSplitCheck", "saveParentEmail", "emailReport"].forEach(n =>
+  ok(gatedNames.includes(n) && typeof gate.GATE_REASON[n] === "string" && gate.GATE_REASON[n].length > 0,
+     n + " is gated and says what the grown-up is approving"));
+ok(main.actionNames().includes("sendWeeklyReport") && gate.UNGATED_ACTIONS.includes("sendWeeklyReport"),
+   "sendWeeklyReport is on the kid-safe list");
 gatedNames.forEach(name => {
   gate.lockGate();
   resetGateState();
@@ -477,6 +488,95 @@ resetGateState();
   store.askStepUp(["back"]);
   ok(!store.loadStationSteps().asks.back, "a movement at step 5 cannot be asked for");
   gate.lockGate(); resetGateState();
+  localStorage.clear(); store.migrate();
+}
+
+/* --- ROUND 16 PR 2: THE WEEKLY REPORT, THE PARENT EMAIL, THE SPLIT CHECK --
+   A grown-up saves the email and the split check and emails the report behind
+   the PIN; the girl's own send needs nobody and marks the week sent. The URL
+   goes through one seam (main.opener.openUrl), so it is captured here. */
+{
+  localStorage.clear(); store.migrate();
+  gate.lockGate(); resetGateState();
+  const opened = [];
+  const realOpen = main.opener.openUrl;
+  main.opener.openUrl = url => { opened.push(url); };
+
+  // Her send: no PIN, the mailto opens, the week is marked sent.
+  fireEvent("click", clickTarget("sendWeeklyReport"));
+  ok(main.state.gateAsk === null && opened.length === 1 && /^mailto:\?subject=/.test(opened[0]),
+     "her send asks nobody and opens the mail (no parent email yet: an empty To)");
+  const week = util.reportWeek(util.todayISODate());
+  ok(Number.isFinite((store.settings.reportSent || {})[week.from]), "and marks this report week sent (" + week.from + ")");
+
+  // The grown-up's Email it: behind the PIN.
+  fireEvent("click", clickTarget("emailReport"));
+  ok(main.state.gateAsk === "emailReport" && opened.length === 1, "Email it asks for a grown-up and opens nothing first");
+  main.actions.answerGate(TEST_PIN);
+  ok(opened.length === 2 && opened[1].startsWith("mailto:"), "once a grown-up answers, Email it opens the mail");
+
+  // The parent email: a simple x@y.z address, an empty value clears it.
+  main.actions.saveParentEmail("mom@example.com");
+  ok(store.settings.parentEmail === "mom@example.com", "a grown-up saves the parent email");
+  main.actions.saveParentEmail("not an email");
+  ok(store.settings.parentEmail === "mom@example.com" && /email/i.test(main.state.parentEmailNote || ""),
+     "a value that is not an address is refused, with a note");
+  main.actions.emailReport();
+  ok(opened[opened.length - 1].startsWith("mailto:mom%40example.com?subject="), "Email it now goes to that address");
+  main.actions.saveParentEmail("  ");
+  ok(store.settings.parentEmail === "", "an empty value clears it");
+
+  // The split check: three numbers, a blank is null, one entry per day.
+  main.actions.saveSplitCheck("18|21|");
+  const e = store.loadSplitCheck().entries;
+  ok(e.length === 1 && e[0].iso === util.todayISODate() && e[0].left === 18 && e[0].right === 21 && e[0].middle === null,
+     "a grown-up saves a split check for today; the blank middle is null");
+  main.actions.saveSplitCheck("17|20|29");
+  ok(store.loadSplitCheck().entries.length === 1 && store.loadSplitCheck().entries[0].left === 17, "a second save today replaces it");
+
+  // Locked again: none of the three changes anything.
+  gate.lockGate(); resetGateState();
+  const before = snapshot(), n = opened.length;
+  main.actions.saveSplitCheck("1|1|1"); main.actions.cancelGate();
+  main.actions.saveParentEmail("x@y.zz"); main.actions.cancelGate();
+  main.actions.emailReport(); main.actions.cancelGate();
+  ok(snapshot() === before && opened.length === n, "locked, the split check, the email and Email it change and open nothing");
+  main.opener.openUrl = realOpen;
+  gate.lockGate(); resetGateState();
+  localStorage.clear(); store.migrate();
+}
+
+/* --- ROUND 16 PR 2 (D5): A STOP CHECK IS KEPT IN THE READINESS LOG --------
+   A Body Check that ends on "Stop — back to Today" is appended to the log,
+   marked as a stop. It does not become the latest check (that one decides
+   the next session's light), and a check from a look-around is never kept. */
+{
+  localStorage.clear(); store.migrate();
+  gate.lockGate(); resetGateState();
+  const stopCheck = (sev, extra = {}) => ({ dayKey: TODAY, practice: false, answers: { q_pain: "yes" }, zoneSev: { 4: sev },
+    step: "result", severity: sev, light: "red", suggestedLight: "red", resultSource: "bodycheck", overridden: false,
+    readinessDone: true, grownupOk: false, ...extra });
+  const latestBefore = JSON.stringify(store.loadReadiness());
+  main.state.readiness = stopCheck(4);
+  main.actions.rResultCta("back");
+  let log = store.loadReadinessLog();
+  ok(main.state.gateAsk === null && main.state.readiness === null, "Stop — back to Today asks nobody and leaves the check");
+  ok(log.length === 1 && log[0].ended === "stop" && log[0].finalLight === null && log[0].abnormal === true
+     && log[0].zoneSev[4] === 4, "the stop check is in the readiness log, marked as a stop");
+  ok(JSON.stringify(store.loadReadiness()) === latestBefore, "and the latest check is not changed");
+  // Severity 3: its secondary button is the same "Stop — back to Today".
+  main.state.readiness = stopCheck(3);
+  main.actions.rResultSecondary("back");
+  log = store.loadReadinessLog();
+  ok(log.length === 2 && log[1].ended === "stop", "a severity-3 check stopped from its second button is kept too");
+  // Not a stop: back from a check with nothing wrong (today already finished).
+  main.state.readiness = stopCheck(1, { zoneSev: {}, light: "green", suggestedLight: "green" });
+  main.actions.rResultCta("back");
+  ok(store.loadReadinessLog().length === 2, "going back from a check with nothing wrong logs nothing");
+  // A look-around's check is never kept.
+  main.state.readiness = stopCheck(4, { practice: true });
+  main.actions.rResultCta("back");
+  ok(store.loadReadinessLog().length === 2, "a practice check is not logged");
   localStorage.clear(); store.migrate();
 }
 

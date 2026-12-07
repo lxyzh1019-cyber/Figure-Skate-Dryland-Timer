@@ -34,6 +34,7 @@ export const STORAGE_KEYS = {
   learning:       "skate_learning_records",
   ladder:         "skate_ladder_rungs",
   stationSteps:   "skate_station_steps_v1",
+  splitCheck:     "skate_split_check_v1",    // round 16 PR 2: the Saturday split check (cm)
   quiz:           "skate_quiz_v1",
   gate:           "skate_gate_state",
   sessions:       "skate_sessions_v2",

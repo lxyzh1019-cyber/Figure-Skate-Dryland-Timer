@@ -151,4 +151,39 @@ engine.exitSession();
 ok(!Object.keys(store.loadStationSteps().levels).length, "and no run of any kind set a step");
 localStorage.clear(); store.migrate();
 
+/* ---- 8. THE STEP LOG (round 16 PR 2, D4) ----------------------------------
+   Every step a grown-up moves and every ask she sends is one row, so the
+   weekly report can say what moved and what she asked for. Nothing else
+   writes a row: a set to the step she is already on adds none. */
+{
+  const log = () => store.loadStationSteps().log;
+  ok(Array.isArray(log()) && log().length === 0, "a fresh device has an empty step log");
+  const last = () => log()[log().length - 1];
+  const row = (r, kind, key, from, to) => r && r.kind === kind && r.key === key && r.from === from && r.to === to
+    && typeof r.at === "string" && !isNaN(Date.parse(r.at));
+  store.setStationStep("front", 2);
+  ok(log().length === 1 && row(last(), "set", "front", 1, 2), "a grown-up's set adds one row: front 1 → 2");
+  store.setStationStep("front", 2);
+  ok(log().length === 1, "setting the step she is already on adds no row");
+  store.setStationStep(warmKey, 1);
+  ok(log().length === 1, "nor does setting step 1 on a movement that has none stored");
+  store.askStepUp(["front", "hip"]);
+  ok(log().length === 3 && row(log()[1], "asked", "front", 2, 3) && row(log()[2], "asked", "hip", 1, 2),
+     "her ask adds one row per movement, from her step to the next");
+  store.answerStepUp("front", true);
+  ok(log().length === 4 && row(last(), "approved", "front", 2, 3), "Approve adds one row: front 2 → 3");
+  store.answerStepUp("hip", false);
+  ok(log().length === 5 && row(last(), "notyet", "hip", 1, 2) && store.stationStep("hip") === 1,
+     "Not yet adds one row for the ask it answers (hip 1 → 2) and the step stays at 1");
+  store.answerStepUp("hip", true);
+  ok(log().length === 5, "answering with no ask waiting adds nothing");
+  store.setStationStep("back", 5);
+  store.askStepUp(["back"]);
+  ok(log().length === 6 && row(last(), "set", "back", 1, 5), "a movement at step 5 cannot be asked for, so no ask row");
+  ok(store.stationStep("front") === 3 && store.loadStationSteps().levels.back === 5, "the levels are kept beside the log");
+  for (let i = 0; i < 260; i++) store.setStationStep("twist", (i % 5) + 1);
+  ok(log().length <= 200 && log().length >= 150 && row(last(), "set", "twist", 4, 5), "the log keeps the newest rows, about 200 (" + log().length + ")");
+  localStorage.clear(); store.migrate();
+}
+
 console.log(`✓ station steps passed (${passed} assertions)`);

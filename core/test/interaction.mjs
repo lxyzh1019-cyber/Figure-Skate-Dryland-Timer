@@ -83,4 +83,114 @@ const { layoutFor } = await import(base + "layout.js");
 const up = layoutFor(810,1080), side = layoutFor(1080,810);
 ok(up.tightColumn !== side.tightColumn, "upright and landscape iPad differ in tightColumn — a rotation changes the layout");
 ok(/linear-gradient\(165deg,var\(--aqua-wash\)/.test(draw({ isWide:true, ...side })), "and the photo comes back on rotation to landscape");
+/* ---- ROUND 16 PR 2: THE WEEKLY REPORT, SENT BY HER OR BY A GROWN-UP ------
+   D1: after Sunday's recovery she can send the week's report herself — on the
+   recovery's finish screen and on Today for the rest of Sunday. If Sunday's
+   recovery was not done, the button is on Monday's Today instead, all day,
+   until she taps it. Never after a look-around. The grown-up's Overview card
+   has its own "Email it". Both open the same mailto, through one seam. */
+const tvm = H.tvm, tscreen = H.tscreen, gvm = H.gvm, gscreen = H.gscreen, util = H.util;
+const OUT = { sun: "2026-09-20", mon: "2026-09-21" };
+const sundayRow = (iso) => store.saveSession({ app: "test", athlete: store.athleteId(), dayKey: "sunday",
+  isoDate: iso + "T23:00:00Z", dayIso: iso, durationSecs: 1200, sessionType: "spa", careXp: true, light: "recovery",
+  lightResult: "recovery", safetyStop: false, pain: false, expectedWork: 1, outcomeVersion: 6, completedFully: true,
+  ledger: [{ name: "Foam roll", block: "recovery", ci: 0, ei: 0, round: 1, driver: "time", plannedSecs: 60, actualSecs: 60, status: "done", at: 1 }] });
+const todayHtml = () => { const v = tvm.buildTodayVM({ selectedDay: util.edmontonDayKey(), expanded: {}, isWide: true }); return { v, html: tscreen.todayWide(v) }; };
+const hasSend = html => /data-action="sendWeeklyReport"/.test(html);
+{
+  localStorage.clear(); store.migrate(); store.updateSettings({ cloudMirror: false });
+  let restore = H.pinClock(OUT.sun + "T18:00:00Z");          // Sunday noon in Edmonton
+  let t = todayHtml();
+  ok(t.v.reportSend === null && !hasSend(t.html), "Sunday before the recovery: no send button");
+  sundayRow(OUT.sun);
+  t = todayHtml();
+  ok(t.v.reportSend && hasSend(t.html), "Sunday after the recovery: Today shows the send button");
+  ok(/Send this week(&#39;|')s report to a grown-up/.test(t.html), "in her words: Send this week's report to a grown-up");
+  restore();
+
+  restore = H.pinClock(OUT.mon + "T15:00:00Z");              // Monday morning
+  t = todayHtml();
+  ok(t.v.reportSend === null && !hasSend(t.html), "Monday after a Sunday recovery: no button (it was offered on Sunday)");
+  restore();
+
+  localStorage.clear(); store.migrate(); store.updateSettings({ cloudMirror: false });
+  restore = H.pinClock(OUT.mon + "T15:00:00Z");
+  t = todayHtml();
+  ok(t.v.reportSend && hasSend(t.html), "Monday with no Sunday recovery: Today shows the send button");
+  restore();
+  restore = H.pinClock("2026-09-22T05:30:00Z");               // Monday 23:30 in Edmonton: still Monday
+  ok(todayHtml().v.reportSend, "all day Monday");
+  restore();
+  restore = H.pinClock("2026-09-22T18:00:00Z");               // Tuesday
+  ok(todayHtml().v.reportSend === null, "and not on Tuesday");
+  restore();
+  restore = H.pinClock(OUT.mon + "T15:00:00Z");
+  store.updateSettings({ reportSent: { [util.reportWeek(OUT.mon).from]: Date.now() } });
+  t = todayHtml();
+  ok(t.v.reportSend === null && !hasSend(t.html), "Monday once it was sent: gone");
+  restore();
+}
+
+/* The Saturday split check (D3): the stretch line says a grown-up measures today. */
+{
+  localStorage.clear(); store.migrate();
+  ok(data.DAYS.saturday.splitCheck === true && !Object.keys(data.DAYS).some(k => k !== "saturday" && data.DAYS[k].splitCheck),
+     "Saturday, and only Saturday, is the split-check day");
+  let restore = H.pinClock("2026-09-19T15:00:00Z");           // Saturday
+  let t = todayHtml();
+  const stretch = t.v.dayView.parts && t.v.dayView.parts.items.find(i => i.key === "stretch");
+  ok(stretch && stretch.note === "Split check today — a grown-up measures", "Saturday's stretch row carries the split-check line");
+  ok(t.html.includes("Split check today — a grown-up measures"), "and the Today card shows it");
+  restore();
+  restore = H.pinClock("2026-09-18T15:00:00Z");               // Friday
+  ok(!todayHtml().html.includes("Split check today"), "not on Friday");
+  restore();
+}
+
+/* The Sunday recovery's finish screen offers it; a look-around and a training day do not. */
+{
+  localStorage.clear(); store.migrate();
+  const sun = await H.runSession({ dayKey: "sunday", light: "recovery", gateUnlocked: true, limitMs: 4 * 3600000 }, {
+    onTick: (ms, s) => { if (s.phase === "formcheck") engine.pickClean(); if (s.phase === "repcheck") engine.answerRepCheck("all"); } });
+  ok(sun.savedEntry && sun.spa, "a Sunday recovery ran and saved");
+  const finish = (x = {}) => svm.buildSessionVM({ inSession: true, isWide: true, detailOverlay: false, detailEx: null, ...x });
+  ok(finish().reportSend && finish().reportSend.sent === false && hasSend(sscreen.sessionScreen(finish())),
+     "the Sunday finish screen shows the send button");
+  const html = sscreen.sessionScreen(finish());
+  ok(html.indexOf('data-report-send="1"') > html.indexOf("data-finish-quiz"), "after the finish screen's quiz, where the step-up ask sits");
+  Object.assign(engine.sess, { explore: true });
+  ok(finish().reportSend === null && !hasSend(sscreen.sessionScreen(finish())), "a look-around's finish screen does not");
+  Object.assign(engine.sess, { explore: false, spa: false });
+  ok(finish().reportSend === null, "nor does a training day's");
+  engine.exitSession();
+}
+
+/* Email it (grown-up) and her send both open the same mailto, through the seam,
+   and the body is the card's text. main.js boots on import, so it comes last. */
+{
+  localStorage.clear(); store.migrate();
+  globalThis.fetch = () => Promise.reject(new Error("no net"));
+  const main = await import(base + "main.js");
+  const gate = await import(base + "gate.js");
+  store.updateSettings({ cloudMirror: false, parentEmail: "mom@example.com", athleteName: "Robin" });
+  const opened = [];
+  main.opener.openUrl = url => { opened.push(url); };
+  const body = url => decodeURIComponent(url.split("&body=")[1]);
+  const card = gvm.buildGrownupVM({ grownupTab: "overview", gsScope: "week", isWide: true });
+  ok(card.report && card.report.text.startsWith("Weekly report — Robin — "), "the Overview has the Weekly report card");
+  const gHtml = gscreen.grownupScreen({ ...card, grownupUnlocked: true });
+  ok(/data-action="emailReport"/.test(gHtml) && /data-input="parentEmail"/.test(gHtml) && /data-action="saveParentEmail"/.test(gHtml),
+     "with Email it, the parent email field and its Save");
+  ok(gHtml.includes(card.report.text.split("\n")[0].replace(/&/g, "&amp;")), "and the report text itself");
+  gate.unlockByPasskey();
+  main.actions.emailReport();
+  ok(opened.length === 1 && opened[0].startsWith("mailto:mom%40example.com?subject="), "Email it opens a mailto to the parent: " + (opened[0] || "").slice(0, 60));
+  ok(body(opened[0]) === card.report.text.replace(/\n/g, "\r\n"), "whose body is the card's text");
+  gate.lockGate();
+  main.actions.sendWeeklyReport();
+  ok(main.state.gateAsk === null && opened.length === 2 && opened[1] === opened[0], "her send opens the same mailto, no PIN");
+  ok(Object.keys(store.settings.reportSent || {}).includes(util.reportWeek(util.todayISODate()).from), "and marks the week sent");
+}
+
 console.log("✓ interaction passed (" + passed + " assertions)");
+process.exit(0);

@@ -379,6 +379,18 @@ function stepAskCard(ask) {
     </div>`;
 }
 
+/* Her send button (round 16 PR 2, D1), and the note that replaces it once tapped. */
+function reportSendCard(rs) {
+  if (!rs) return "";
+  return `
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;background:var(--surface);border-radius:var(--radius-lg);padding:16px 20px;box-shadow:var(--shadow-soft);max-width:600px;width:100%;box-sizing:border-box;" data-report-send="1">
+      ${rs.sent
+        ? `<div role="status" style="font-size:15px;font-weight:900;color:var(--mint-ink);">📬 Mail opened — tap Send in your mail app ✓</div>`
+        : `<div style="font-size:14px;font-weight:800;color:var(--ink-soft);line-height:1.4;text-align:center;">Your week is done! A grown-up would love to see it.</div>
+      <button type="button" data-action="sendWeeklyReport" style="${kidButton("primary")}padding:0 22px;">📬 Send this week's report to a grown-up</button>`}
+    </div>`;
+}
+
 function completeScreen(vm) {
   const c = COMPLETION[vm.completionKey] || COMPLETION[vm.completionState] || COMPLETION.none;
   // The note the VM built for this particular day — the percentage she reached,
@@ -474,6 +486,7 @@ function completeScreen(vm) {
       <button type="button" data-action="startQuizDeck" style="align-self:flex-start;display:flex;align-items:center;gap:8px;${kidButton("neutral")}padding:0 18px;">🧠 Try the full Quiz Deck (8 moves)</button>
     </div>` : ""}
 ${stepAskCard(vm.stepAsk)}
+${reportSendCard(vm.reportSend)}
     ${kidLine ? `
     <div style="font-size:14px;font-weight:800;color:var(--ink-soft);max-width:480px;line-height:1.5;" data-finish-kid-line="1">${kidLine}</div>` : ""}
     ${hasReview ? `

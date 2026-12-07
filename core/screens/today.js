@@ -268,6 +268,7 @@ function dayPane(vm, wide) {
         <span style="flex:1;min-width:0;">
           <span style="display:block;font-weight:900;font-size:${wide ? 16 : 15}px;">${p.label}</span>
           <span style="display:block;font-size:13px;font-weight:700;">${p.closed ? p.closedNote : p.mins ? "about " + p.mins + " min" : ""}</span>
+          ${p.note ? `<span style="display:block;font-size:13px;font-weight:900;" data-split-check-line="1">📏 ${escapeHtml(p.note)}</span>` : ""}
         </span>
         ${p.done ? `<span style="font-size:14px;font-weight:900;white-space:nowrap;" aria-label="${p.label} done">✓ Done</span>`
           : p.closed || !p.action ? ""
@@ -280,8 +281,17 @@ function dayPane(vm, wide) {
       </details>` : ""}
     </div>` : "";
 
+  /* Her send-the-report button (round 16 PR 2, D1): Sunday after the recovery,
+     or Monday when Sunday's was not done. On the neutral slot, under her
+     own day's main button colour. */
+  const reportSend = vm.reportSend && vm.selectedKey === vm.todayKey ? `
+    <div style="margin-bottom:12px;" data-report-send="1">
+      <button type="button" data-action="sendWeeklyReport" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;${kidButton("neutral")}">${escapeHtml(vm.reportSend.label)}</button>
+    </div>` : "";
+
   const footer = `
   <div style="padding:${wide ? "0 26px 24px" : "14px 20px 20px"};position:relative;z-index:2;">
+    ${reportSend}
     ${parts}
     ${dv.showCta ? `
       <button type="button" data-action="${dv.ctaAction}" data-arg="${vm.selectedKey}" style="${dv.ctaButtonStyle}width:100%;">
