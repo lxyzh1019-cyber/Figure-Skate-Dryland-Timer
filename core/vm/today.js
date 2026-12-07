@@ -6,7 +6,7 @@
 
 import { DAYS, WEEK_ORDER, DAY_SHORT, DAY_LONG, LADDER, RANK_LORE, BLOCK_META, BLOCK_LABEL, levelCost, fmtXp, overloadWeek, doseLines } from "../data.js";
 import { SKILL_BLOCK, ATHLETE_DEFAULT, COPY, EMOJI } from "../sport.js";
-import { settings, loadSessions, loadJourney, levelFromXp } from "../store.js";
+import { settings, loadSessions, loadJourney, levelFromXp, morningPays } from "../store.js";
 /* STREAK_WORK_FRACTION is imported, not re-typed. This file used to carry a
    bare 0.75 beside the bar it was describing — the same class of mistake as
    the XP formula it once kept its own copy of, which is why the card and the
@@ -20,7 +20,9 @@ import { settings, loadSessions, loadJourney, levelFromXp } from "../store.js";
    re-derive completion, rounds, minutes, XP or the streak from a session row. */
 import { dayRecords, scheduleStreak, STREAK_WORK_FRACTION, moveReviewLegend } from "../outcome.js";
 import { edmontonDayKey, edmontonWeekDates, edmontonWeekISODates, todayISODate, plural, kidButton } from "../util.js";
-import { assembleCircuits, estimateSessionSecs, planResume, dayPlanState } from "../engine.js";
+import { assembleCircuits, estimateSessionSecs, planResume, dayPlanState, morningCircuits, circuitsForParts } from "../engine.js";
+import { workoutDate } from "../outcome.js";
+import { MORNING_RULES } from "../data.js";
 
 /* Whole-plan stats for a day card.
 
@@ -276,6 +278,46 @@ const STATUS = {
   partial:  { bg: "var(--mint-wash)", border: "transparent", icon: "✓", iconBg: "color-mix(in srgb, var(--mint) 55%, #fff)", iconColor: "var(--ink)", label: "var(--ink-soft)" },
   upcoming: { bg: "var(--aqua-wash)",  border: "transparent", icon: "📋", iconBg: "transparent", iconColor: "var(--aqua-ink)", label: "var(--aqua-ink)" }
 };
+
+/* One row per part: what it is, about how long, whether it is done today,
+   and what Start does. `allAction` runs whatever is still open, in order. */
+export function partsView({ dayKey, todayIso, sessions, careRec, light, trainedToday }) {
+  const stretchDone = !!careRec || (sessions || []).some(s => s && s.sessionType === "morning"
+    && workoutDate([s]) === todayIso && morningPays(s));
+  /* A training part is done when the engine has nothing left to run for it —
+     asked of planResume, the function GO itself asks, so a part's Start is
+     shown exactly when there is work behind it. */
+  const owed = trainedToday && !careRec
+    ? new Set(planResume(dayKey, light || "green").circuits.map(c => c.block)) : null;
+  const blockDone = b => !!owed && !owed.has(b);
+  const care = !!careRec;
+  const circuits = care ? [] : assembleCircuits(dayKey, light || "green");
+  const minsOf = cs => cs.length ? Math.max(1, Math.round(estimateSessionSecs(cs) / 60)) : 0;
+  const stretchCs = morningCircuits();
+  const items = [
+    { key: "stretch", label: "Stretch", icon: "🧘", mins: minsOf(stretchCs), done: stretchDone,
+      action: "startMorning", arg: "", closed: false },
+    { key: "warmup", label: "Warm-up", icon: "🔥", mins: minsOf(circuitsForParts(circuits, ["warmup"])),
+      done: care ? !!careRec.careComplete : blockDone("warmup"), action: "goPart", arg: "warmup", closed: false },
+    { key: "main", label: "Main set", icon: "💪", mins: minsOf(circuitsForParts(circuits, ["main"])),
+      done: !care && blockDone("main"), action: "goPart", arg: "main", closed: care,
+      closedNote: care ? "Closed today — Recovery light" : "" }
+  ];
+  // A Recovery-light day ran its stretch and warm-up as one care pass, so
+  // here they are shown, not started; the care card's own button finishes it.
+  if (care) items.forEach(i => { i.action = ""; if (i.key !== "stretch") i.mins = 0; });
+  const open = items.filter(i => !i.done && !i.closed);
+  return {
+    items,
+    allDone: open.length === 0,
+    // "All together": the stretch first if it is still open, then the
+    // training that is left, one Body Check before it.
+    allLabel: open.length === items.filter(i => !i.closed).length ? "All together" : "Do the rest",
+    // Only while TRAINING is still open: a finished day keeps its own button
+    // ("Look at the moves"), and a stretch left over has its own small Start.
+    allAction: !care && open.some(i => i.key !== "stretch") ? "goChain" : ""
+  };
+}
 
 export function buildTodayVM(state) {
   const todayKey = edmontonDayKey();
@@ -747,6 +789,30 @@ export function buildTodayVM(state) {
     }
   }
 
+  /* THE THREE PARTS OF TODAY (round 16, R4): Stretch · Warm-up · Main set,
+     each with its tick and a small Start, and one big "All together". The
+     stretch never counts as training; the main set decides whether the day
+     is done. On a Recovery light the day is the stretch and the warm-up, and
+     the main set is closed. Today only, and not on Sunday's recovery day. */
+  dayView.parts = (selectedKey === todayKey && !isSpaDay && (status === "today" || status === "done"))
+    ? partsView({ dayKey: selectedKey, todayIso, sessions, careRec, light: planState.light,
+                  trainedToday: !!(record && record.date === todayIso) })
+    : null;
+  if (dayView.parts) {
+    dayView.stretchRules = MORNING_RULES || [];
+    /* The big button runs whatever is still open, in order ("All together"),
+       in place of "Let's go!" / "Finish remaining moves". A care day keeps its
+       own button: its parts are shown, not started from here. */
+    if (dayView.parts.allAction) {
+      dayView.ctaAction = dayView.parts.allAction;
+      dayView.ctaLabel = dayView.parts.allLabel;
+      dayView.ctaIcon = "▶️";
+      dayView.ctaVariant = "primary";
+      dayView.ctaSubtext = "";
+      dayView.showCta = true;
+    }
+  }
+
   dayView.showBackToToday = selectedKey !== todayKey;
   // Why the last GO did not open a session, if it did not. Cleared by the next
   // GO / Explore / day change (see js/main.js).
@@ -768,7 +834,7 @@ export function buildTodayVM(state) {
      "🧪 Look at the moves", and "🧘 Do it again" on a spa day — and this
      rendered a second "🧪 Explore the moves" directly underneath it. */
   dayView.showExplore = canLaunch && dayView.ctaAction !== "goExplore";
-  if (dayView.isActive && !dayView.ctaSubtext) dayView.ctaSubtext = (dayView.movesLabel || "") + " · about " + (dayView.mins || "?") + " min · that’s the whole thing — no surprises.";
+  if (dayView.isActive && !dayView.ctaSubtext && !(dayView.parts && dayView.parts.allAction)) dayView.ctaSubtext = (dayView.movesLabel || "") + " · about " + (dayView.mins || "?") + " min · that’s the whole thing — no surprises.";
   dayView.showBlocksList = !!(dayView.isActive || dayView.isDone || dayView.isPreview || dayView.isMissed) && !isSpaDay && !careRec;
   dayView.blocksHint = dayView.isDone ? "REVIEW WHAT YOU DID 👀" : dayView.isPreview ? "PEEK AT WHAT'S COMING 👀" : dayView.isMissed ? "READY WHEN YOU ARE — PEEK INSIDE 👀" : "TAP A BLOCK TO PEEK INSIDE 👀";
   dayView.showFocus = !!(dayView.isActive || dayView.isPreview) && !isSpaDay && !careRec;

@@ -216,7 +216,11 @@ await scenario("S4", T.start, T.read, async () => {
   same(store.loadSessions().length, 0, "S4: nothing was saved");
   const prog = store.loadDayProgress(DAY);
   same((prog.rows || []).filter(l => l.block === "warmup").length, warmupSize(), "S4: the record keeps every warm-up row by name");
-  ok(Array.isArray(prog.moves.warmup) && prog.moves.warmup.length === warmupSize(), "S4: and the names beside the done list");
+  /* Names, not performances: round 16's warm-up runs two rounds, and at step 1
+     a move has the same name in both, so the name list holds each move once. */
+  const warmupNames = new Set(greenPlan().moves.filter(m => m.block === "warmup").map(m => m.name)).size;
+  ok(Array.isArray(prog.moves.warmup) && prog.moves.warmup.length === warmupNames, "S4: and the names beside the done list ("
+    + (prog.moves.warmup || []).length + " of " + warmupNames + ")");
   ok(Number(prog.activeSecs) > 60, "S4: and the seconds the sitting ran (" + prog.activeSecs + ")");
   /* Before the relaunch, the day already reads off the record alone. (The
      block is marked done at the bottom of the runner's loop, after its last
@@ -332,11 +336,20 @@ await scenario("S9", T.start, T.read, async () => {
   const r1 = await drive({ dayKey: DAY, light: "green" }, stopAt(2, null));
   same(r1.snap.xpEarned, store.XP_SHOWED_UP + 2 * store.XP_PER_ROUND, "S9: the morning was paid its two rounds");
   clock.set("2026-09-15T01:00:00Z");                 // 19:00 Edmonton, body check now red
-  return drive({ dayKey: DAY, light: "red", suggestedLight: "red" }, honest);
+  /* Round 16: red is the warm-up and one main round, and both are already
+     behind her, so a red evening has nothing to run and saves nothing. Under
+     the old plan red still held blocks she had not done. */
+  const redOwed = engine.planResume(DAY, "red").circuits.length;
+  const r2 = await drive({ dayKey: DAY, light: "red", suggestedLight: "red" }, honest);
+  return { ...r2, redOwed, rows: store.loadSessions().length };
 }, (r) => {
   const rec = recordFor(), plan = greenPlan();
   same(rec.light, "green", "S9: the day is the green day it was started as");
-  same(rec.lowestLight, "red", "S9: with the red evening beside it");
+  if (r.redOwed > 0) same(rec.lowestLight, "red", "S9: with the red evening beside it");
+  else {
+    same(r.rows, 1, "S9: the red evening had nothing to run, so it saved nothing");
+    same(rec.lowestLight, "green", "S9: and the day's lowest light is still the morning's");
+  }
   same(rec.roundsPlanned, FULL_ROUNDS, "S9: the ask is still three rounds — a lower light is not a tier drop");
   same(rec.mainRoundsDone, 2, "S9: two were done");
   same(rec.dayComplete, false, "S9: so the day is not complete");
@@ -419,7 +432,10 @@ for (const [label, seeds, today, exp, why] of [
    NAME, so the skipped one is the one offered back, and the minutes survive
    ============================================================ */
 await scenario("S13", T.start, T.read, async () => {
-  const target = Math.min(4, warmupSize() - 1);
+  // Within warm-up round 1 (round 16: two rounds, the same names in each at
+  // step 1), so every banked name is a move of the round the skip is in.
+  const perRound = new Set(greenPlan().moves.filter(m => m.block === "warmup").map(m => m.name)).size;
+  const target = Math.min(4, perRound - 1);
   let skippedName = null, elapsedAtKill = 0;
   const r1 = await drive({ dayKey: DAY, light: "green" }, (ms, s) => {
     if (clean(s)) return;
@@ -474,7 +490,8 @@ await scenario("S14", T.start, T.read, async () => {
   same(store.loadDayProgress(DAY), null, "S14: and the record is cleared");
   same(recordFor(), null, "S14: so the day has no record to show");
   const offered = engine.planResume(DAY, "green").circuits;
-  ok(offered.some(c => c.block === "warmup") && offered.find(c => c.block === "warmup").exercises.length === warmupSize(),
+  // The whole warm-up: every one of its performances (round 16: moves × rounds).
+  ok(engine.countExpectedWork(offered.filter(c => c.block === "warmup")) === warmupSize(),
      "S14: the restart offers the whole warm-up again");
   clock.set("2026-09-14T21:10:00Z");
   return drive({ dayKey: DAY, light: "green" }, honest);
@@ -509,7 +526,15 @@ await scenario("S14b", T.start, T.read, async () => {
    THE OVERRIDE FLAG — true only when an adult moved the light
    ============================================================ */
 await scenario("override", T.start, T.read, async () => {
-  const r1 = await drive({ dayKey: DAY, light: "red", suggestedLight: "red" }, stopAt(1, null));
+  /* Round 16: red is the warm-up and one main round, and nothing runs after
+     it, so the morning stops part-way through that round (one main move done)
+     — a finished red day would leave the evening nothing to resume. */
+  let stopped = false;
+  const r1 = await drive({ dayKey: DAY, light: "red", suggestedLight: "red" }, (ms, s) => {
+    if (clean(s)) return;
+    if (!stopped && s.ledger.some(l => l.block === "main" && l.status === "done")
+        && ["work", "reps"].includes(s.phase) && s.running) { stopped = true; engine.endEarly(); }
+  });
   same(r1.snap.savedEntry.wasOverridden, false, "override: a red morning under a red check is no override");
   clock.set("2026-09-15T00:00:00Z");
   /* The evening check is GREEN and nobody touched it; the day's lock holds
@@ -623,7 +648,9 @@ for (const c of CARE) {
       same(rec.recovery, !isSpa, L + ": `recovery` still means a weekday recovery");
       same(rec.dayComplete, false, L + ": `dayComplete` still means a finished TRAINING day");
       same(rec.countsForStreak, false, L + ": care never adds a streak day");
-      same(rec.xpByRounds, isSpa ? 0 : store.XP_SHOWED_UP, L + ": XP priced as before (Sunday no-XP, weekday show-up)");
+      /* Round 16 (R2): a Sunday recovery pays the show-up too, 90 XP, once —
+         new rows only (they carry careXp); a weekday recovery is unchanged. */
+      same(rec.xpByRounds, store.XP_SHOWED_UP, L + ": XP is the show-up (Sunday 90 since round 16, weekday as before)");
 
       /* FINISH SCREEN. */
       const fvm = finishVm();
@@ -671,6 +698,108 @@ for (const c of CARE) {
       ok(/grape/.test(wd.statusStyle) && !/sun/.test(wd.statusStyle), L + ": in the recovery colour, never partial's yellow");
     });
   }
+}
+
+/* ---- ROUND 16: THE MORNING STRETCH, SUNDAY'S XP AND TODAY'S PARTS --------
+   The stretch is its own record: no rounds, not the day's training, 90 XP
+   once a date (P1, Q6 / R2 A). Sunday recovery pays 90 on rows saved under the
+   new rule; an older Sunday row stays at 0 (R2 A: new rows only). Today's three
+   parts read done from the same records (R4 A). */
+{
+  clockAt("2026-09-14T14:00:00Z");   // Monday 08:00 Edmonton
+  fresh();
+  const m1 = await drive({ dayKey: DAY, mode: "morning" }, honest);
+  const e1 = m1.snap.savedEntry;
+  ok(e1 && e1.sessionType === "morning", "stretch: saved as its own kind of record");
+  same(store.xpForSession(e1), store.XP_SHOWED_UP, "stretch: pays the show-up, 90");
+  same(Number(e1.roundsPlanned) || 0, 0, "stretch: no rounds");
+  same(recordFor(DAY), null, "stretch: not counted as the day's training");
+  same(e1.ledger.length, data.MORNING.length, "stretch: one row per stretch move");
+  let parts = tvm.partsView({ dayKey: DAY, todayIso: MON, sessions: store.loadSessions(), careRec: null, light: "green", trainedToday: false });
+  ok(parts.items.map(i => i.key).join() === "stretch,warmup,main", "parts: Stretch · Warm-up · Main set");
+  ok(parts.items[0].done && !parts.items[1].done && !parts.items[2].done, "parts: the stretch reads done, training still open");
+  same(parts.allAction, "goChain", "parts: All together runs what is open");
+
+  clock.set("2026-09-14T15:00:00Z");
+  await drive({ dayKey: DAY, mode: "morning" }, honest);
+  const day1 = store.settledDayXp(store.loadSessions()).find(d => d.date === MON);
+  same(day1 && day1.settled, store.XP_SHOWED_UP, "stretch twice in one day pays 90 once");
+
+  clock.set(T.start);
+  const t = await drive({ dayKey: DAY, light: "green" }, honest);
+  ok(t.snap.savedEntry && t.snap.savedEntry.sessionType === "main", "the evening training saved as the day's training");
+  const rec = recordFor(DAY);
+  ok(rec && rec.date === MON, "and the day's training record is the training, not the stretch");
+  clock.set(T.read);
+  const day2 = store.settledDayXp(store.loadSessions()).find(d => d.date === MON);
+  same(day2.settled, XP_FULL + store.XP_SHOWED_UP, "the stretch's 90 sits on top of a full training day, outside its cap");
+  parts = tvm.partsView({ dayKey: DAY, todayIso: MON, sessions: store.loadSessions(), careRec: null, light: "green", trainedToday: true });
+  ok(parts.items.every(i => i.done) && parts.allDone && !parts.allAction, "parts: all three done, nothing left to start");
+  clock.restore();
+  fresh();
+}
+/* Round 16, decision 3A: one number for one part. The block list under the
+   parts said "3 min" / "15 min" (work seconds only) while the parts above it
+   said "about 4" / "about 19" (the session estimate, with change and rest
+   time). Every training day and light: a block's minutes are its part's. */
+{
+  fresh();
+  let checked = 0;
+  for (const k of Object.keys(data.DAYS).filter(k => !data.DAYS[k].spa)) {
+    for (const light of ["green", "yellow", "red"]) {
+      const plan = engine.dayPlanState(k, { rows: [], light });
+      const parts = tvm.partsView({ dayKey: k, todayIso: MON, sessions: [], careRec: null, light, trainedToday: false });
+      for (const b of plan.blocks) {
+        const part = parts.items.find(i => i.key === b.block);
+        if (!part) continue;
+        same(b.mins, part.mins, k + " " + light + ": the " + b.block + " block says the same minutes as its part");
+        checked++;
+      }
+    }
+  }
+  ok(checked >= 30, "block and part minutes compared on every training day (" + checked + ")");
+}
+// Review fix: the Body Check light holds for the day across parts, but a pain
+// stop in ANY sitting today — the stretch included — sends the next part back
+// through the check.
+{
+  clockAt("2026-09-14T14:00:00Z");   // Monday 08:00 Edmonton
+  fresh();
+  await drive({ dayKey: DAY, light: "green", parts: ["warmup"] }, honest);
+  same(engine.heldLightToday(DAY), "green", "held light: after the warm-up the day holds green");
+  let stopped = false;
+  await drive({ dayKey: DAY, mode: "morning" }, (ms, s) => {
+    clean(s);
+    if (!stopped && s.running && s.phase === "work") { stopped = true; engine.openStopOverlay(); engine.endFromStop("pain"); }
+  });
+  ok(stopped && store.loadSessions().some(r => r.sessionType === "morning" && r.safetyStop), "held light: the stretch ended on a pain stop");
+  same(engine.heldLightToday(DAY), null, "held light: a pain stop in the stretch means the main set asks the Body Check again");
+  clock.restore();
+  fresh();
+}
+// Review fix: a care day is counted against what it asked for when saved, so a
+// grown-up changing a step later does not re-read it as short.
+{
+  clockAt("2026-09-14T14:00:00Z");   // Monday 08:00 Edmonton
+  fresh();
+  await drive({ dayKey: DAY, light: "recovery" }, (ms, s) => { clean(s); if (s.phase === "tightcheck" && s.tightResolver) engine.answerTight("loose"); });
+  clock.set(T.read);
+  const careRec = () => outcome.dayRecords().find(r => r.dayKey === DAY && r.care) || null;
+  const r1 = careRec();
+  ok(r1 && r1.care && r1.movements.planned > 0 && r1.movements.performed === r1.movements.planned, "care day: N of N moves (" + (r1 && r1.movements.performed) + "/" + (r1 && r1.movements.planned) + ")");
+  const key = (data.DAYS[DAY].blocks.warmup.find(e => e && e.station) || {}).station;
+  store.setStationStep(key, 3);
+  const r2 = careRec();
+  same(r2.movements.performed + "/" + r2.movements.planned, r1.movements.performed + "/" + r1.movements.planned, "care day: a step changed later does not change the record");
+  clock.restore();
+  fresh();
+}
+{
+  const base = { app: "x", dayKey: "sunday", dayTitle: "Sun", sessionType: "spa", spa: true, isoDate: "2026-09-20T18:00:00Z",
+    completedFully: true, ledger: [{ name: "Calf Stretch", block: "recovery", round: 1, status: "done" }] };
+  same(store.xpForSession(base), 0, "an older Sunday row (no careXp) stays at 0 XP");
+  same(store.xpForSession({ ...base, careXp: true }), store.XP_SHOWED_UP, "a Sunday saved under the new rule pays 90");
+  same(store.xpForSession({ ...base, careXp: true, safetyStop: true }), 0, "and a Sunday that stopped for pain pays 0");
 }
 
 console.log("✓ day records passed (" + passed + " assertions)");

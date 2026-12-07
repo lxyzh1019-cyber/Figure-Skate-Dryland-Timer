@@ -4,11 +4,12 @@
    ============================================================ */
 
 import { sess, refTime, pausedByBackground, canGoBack, tightAreaWord, restLockedSecs } from "../engine.js";
+import { exAtRound } from "../plan.js";
 import { DAYS, CHEERS, INTENT_WORDS, MICRO_LOOP, BREATH_REHEARSAL, BLOCK_META, BLOCK_LABEL, SESSION_QUIZ,
-         TRAINING_QS, REFLECT_WELL, REFLECT_NEXT, exWork, doseLines, videoSearchUrl } from "../data.js";
+         TRAINING_QS, REFLECT_WELL, REFLECT_NEXT, exWork, doseLines, videoSearchUrl, STEPS } from "../data.js";
 import { SKILL_BLOCK, COPY } from "../sport.js";
 import { fmtMMSS, exercisePhotoUrl, photoSources, plural, kidButton, markedAnswer } from "../util.js";
-import { loadSessions, loadQuiz, quizQuestionKey, settings } from "../store.js";
+import { loadSessions, loadQuiz, quizQuestionKey, settings, loadStationSteps, STEP_MAX } from "../store.js";
 import { deriveSessionOutcome, outcomeOf, OUTCOME_VERSION, STREAK_WORK_FRACTION, paceBand,
          dayRecordFor,
          roundHistoryByMove, roundStatusOf, shortRoundsFrom,
@@ -167,7 +168,7 @@ export function buildSessionVM(state) {
         roundsDone: Number.isFinite(sess.roundsCompleted) ? sess.roundsCompleted : null,
         safetyStop: !!sess.painFlag,
         explicitAbort: sess.endedEarly === true,
-        sessionType: sess.mode === "recovery" ? "recovery" : sess.spa ? "spa" : null,
+        sessionType: sess.morning ? "morning" : sess.mode === "recovery" ? "recovery" : sess.spa ? "spa" : null,
         outcomeVersion: OUTCOME_VERSION,
         completedFully: !sess.endedEarly
       });
@@ -183,7 +184,7 @@ export function buildSessionVM(state) {
      other screen reads — and the live ledger is only asked while the session
      is still running, or for a care pass (whose record is the day's care, not
      its training). */
-  const dayRec = (sessionDone && sess.savedEntry && !explore && liveOutcome.state !== "recovery")
+  const dayRec = (sessionDone && sess.savedEntry && !explore && liveOutcome.state !== "recovery" && !sess.morning)
     ? dayRecordFor(sess.dayKey, sess.dayIso || null) : null;
   const useRec = !!(dayRec && !dayRec.care && dayRec.outcome);
 
@@ -218,7 +219,13 @@ export function buildSessionVM(state) {
      Zone read. It used to be the streak freeze's 100%-of-every-clock rule, so
      one Done tapped early on a long roller move told her she stopped partway. */
   const careComplete = completionState === "recovery" && !!liveOutcome.careComplete;
-  const completionKey = explore ? "explore" : completionState === "partial"
+  /* The morning stretch (round 16) is its own row: "stretch" when she did any
+     of it, "none" when every move was skipped. */
+  const stretchDid = completionState === "stretch"
+    && (sess.ledger || []).some(l => l && l.status !== "skipped");
+  const completionKey = explore ? "explore"
+    : completionState === "stretch" ? (stretchDid ? "stretch" : "none")
+    : completionState === "partial"
     ? (streakEarned ? "partial-streak" : "partial-short")
     : completionState === "recovery"
     ? (careComplete ? "recovery-held" : "recovery-short")
@@ -397,7 +404,7 @@ export function buildSessionVM(state) {
      TIMED SET: "set" already means a prescription set here — SET 1 OF 2 sits
      in the coach strip a few lines down, counting something else entirely. */
   const timerZone = ({ work: "TIMED", rest: "REST", roundRest: "ROUND REST", sectionRest: "BLOCK REST",
-    sideswitch: "SWITCH", getready: "READY", greeting: "READY", breath: "BREATHE" })[phase] || "TIMED";
+    sideswitch: sess.breakZone || "SWITCH", getready: "READY", greeting: "READY", breath: "BREATHE" })[phase] || "TIMED";
   const timerUrgent = sess.urgent && phase !== "roundRest" && phase !== "sectionRest";
   /* THE RING'S SLOTS (R5): warm-up and get ready are "ready", work is "work",
      rest is "rest" — and the rest between rounds and blocks is "work" too
@@ -446,7 +453,7 @@ export function buildSessionVM(state) {
     // A move's own lead-in names what to do ("Get on the bar"); the session's
     // opening lead-in has no move yet.
     phase === "getready" ? (sess.leadIn || "Get ready…") :
-    phase === "sideswitch" ? "Switch sides" :
+    phase === "sideswitch" ? (sess.breakTitle || "Switch sides") :
     phase === "sectionRest" ? "Block Done! 🎉" :
     phase === "roundRest" ? "Round Done! 💪" :
     phase === "rest" ? "Quick Rest" :
@@ -479,8 +486,14 @@ export function buildSessionVM(state) {
      runs, so the denominator matches the exDone that climbs toward it. It used
      to assume every move ran every round, and the bar could never fill on a
      day that capped one. */
-  const totalExCount = circuits.reduce((acc, c) =>
-    acc + c.exercises.reduce((n, ex) => n + Math.min(c.rounds, Number(ex.rounds) || c.rounds), 0), 0);
+  const totalExCount = circuits.reduce((acc, c) => {
+    let n = 0;
+    for (let r = 1; r <= c.rounds; r++) {
+      const abs = (Number.isFinite(Number(c.roundBase)) ? Number(c.roundBase) : 1) + r - 1;
+      c.exercises.forEach(ex => { if (exAtRound(ex, abs)) n++; });
+    }
+    return acc + n;
+  }, 0);
   const doneCount = sess.exDone || 0;
   /* A third copy of the same names lived here, and it was the one that said
      "Main" while the badge above said "Main Circuit". Same source now. */
@@ -582,8 +595,10 @@ export function buildSessionVM(state) {
     : (lastRoundOf.has(c.block) ? lastRoundOf.get(c.block) : (Number(c.roundBase) || 1));
 
   // Where she is standing, named rather than indexed — for the same reason.
+  // The move she is on is the ROUND's move (round 16 byRound), so it is named
+  // off the runner's current move rather than the station's first-round one.
   const curKey = (sess.running && !sessionDone && circuit && circuit.exercises[sess.ei])
-    ? moveKey(circuit.block, circuit.exercises[sess.ei].name) : null;
+    ? moveKey(circuit.block, (sess.currentEx && sess.currentEx.name) || circuit.exercises[sess.ei].name) : null;
 
   /* Five states, in the four colours the finish screen and the Grown-up Zone
      already use, so nobody has to learn a second vocabulary. Standing on a move
@@ -619,7 +634,12 @@ export function buildSessionVM(state) {
     const hostsRound = c.rounds > 1 && !!roundShort && c.block === "main";
     sessionExList.push({ isHeader: true, name: c.name, color: BLOCK_COLORS[c.block] || "var(--ink-soft)",
       roundDots: hostsRound ? roundDots : [] });
-    c.exercises.forEach((e, ei) => {
+    c.exercises.forEach((station, ei) => {
+      /* Each row names the move of the round it shows: a station whose move
+         changes per round (round 16 physio) reads "Airplane" in round 2, and its
+         mark is that move's. A station with no move this round keeps its
+         first-round name and shows no mark. */
+      const e = exAtRound(station, shownRound(c)) || station;
       const k = moveKey(c.block, e.name);
       const isCur = !!curKey && k === curKey;
       /* Explore writes no ledger at all — nothing there is recorded, which is
@@ -802,6 +822,13 @@ export function buildSessionVM(state) {
     canOpenDetail: !!sess.currentEx && !isResting && (!isPrompt || isFormCheck || isTightCheck),
     stageTitle, blockBadgeVariant, blockLabel, roundLabelText,
     curExName: ex.name || "", curExDose, curExDoseSub,
+    /* Round 16: the station's head word (Front, Side, Twist…) small above the
+       proper name, and the reminder clock beside a counted-rep station — it
+       sounds once at zero and never ends the move; she taps Done. */
+    stationLabel: (phase === "work" || phase === "reps" || phase === "getready") && ex.stationLabel ? ex.stationLabel : "",
+    remindLine: phase === "reps" && Number.isFinite(sess.remindLeft) && sess.remindMax > 0
+      ? (sess.remindLeft > 0 ? "⏱ " + fmtMMSS(sess.remindLeft) + " left on the station" : "⏱ Time — finish the rep, then tap Done")
+      : "",
     curExCue: isResting ? sess.restCue : (ex.cue || ""),
     curExWatchFor: ex.parentWatch || "", curExFix: ex.redFlag || "",
     curExTransfer: ex.transfer || "",
@@ -916,10 +943,17 @@ export function buildSessionVM(state) {
     // "N of M main rounds", not a count of every block plus every round added
     // into one number and labelled "rounds". A care session trains no rounds at
     // all, so it says nothing rather than "0 of 0".
-    showRoundsLine: completionState !== "recovery" && !explore,
+    showRoundsLine: completionState !== "recovery" && completionState !== "stretch" && !explore,
     // A care pass has no rounds; it says how much of the menu she did instead.
     careMovesLine: completionState === "recovery" && careAsk > 0
-      ? careMovesDone + " of " + careAsk + " moves" : "",
+      ? careMovesDone + " of " + careAsk + " moves"
+      : completionState === "stretch"
+      ? new Set((sess.ledger || []).filter(l => l && l.status !== "skipped").map(l => l.name)).size
+        + " of " + new Set((sess.ledger || []).map(l => l && l.name)).size + " stretches" : "",
+    /* "All together" (round 16): after the stretch, "Keep going" opens the
+       training that is left — the Body Check first when today has none. */
+    chainNext: !!state.chain && !!sess.morning && sessionDone && completionState !== "save-failed"
+      && completionState !== "safety-stop",
     careComplete,
     roundsLine: `${dayRoundsDone} of ${dayRoundsAsked} main round${dayRoundsAsked === 1 ? "" : "s"}`,
     /* And WHY a round did not count, in her own words, one line each. A bare
@@ -962,8 +996,41 @@ export function buildSessionVM(state) {
     quizIntro: QZ.topic === "principle" ? QUIZ_INTRO_PRINCIPLE[QZ.kind] || COPY.sessionQuizIntro
                                         : COPY.sessionQuizIntro,
     quizFeedback,
-    quizFeedbackColor: quizCorrect ? "var(--mint-ink)" : "var(--coral)"
+    quizFeedbackColor: quizCorrect ? "var(--mint-ink)" : "var(--coral)",
+    stepAsk: stepAskView(state, explore, completionState)
   };
+}
+
+/* "WHICH MOVES ARE YOU READY TO STEP UP?" (round 16).
+
+   She asks; a grown-up decides. The window lists the movements she did today
+   (a warm-up or main-set station not skipped) that have a higher step. A
+   movement she already asked for shows as asked. Nothing here changes a step:
+   "Send to a grown-up" only stores the ask (askStepUp), and the Grown-up Zone's
+   Station steps card answers it behind the PIN. Not after the stretch, a care
+   pass, a look-around or a failed save. */
+function stepAskView(state, explore, completionState) {
+  if (explore || sess.morning || sess.spa || sess.recovery || sess.mode === "recovery") return null;
+  // Not after a pain stop: that finish is about telling a grown-up, not stepping up.
+  if (!sess.savedEntry || completionState === "save-failed" || completionState === "none"
+    || completionState === "safety-stop" || sess.savedEntry.safetyStop) return null;
+  const store = loadStationSteps();
+  const seen = new Set();
+  const picked = new Set((state.stepAsk && state.stepAsk.picked) || []);
+  const moves = [];
+  (sess.ledger || []).forEach(r => {
+    const key = r && r.station;
+    if (!key || seen.has(key) || r.status === "skipped" || !STEPS[key]) return;
+    seen.add(key);
+    const at = Math.max(1, Math.min(STEP_MAX, Number(store.levels[key]) || 1));
+    if (at >= STEP_MAX) return;
+    const lvl = STEPS[key].levels[at - 1] || {};
+    moves.push({ key, label: STEPS[key].label, name: lvl.name || STEPS[key].label,
+      step: at, asked: !!store.asks[key], picked: picked.has(key) });
+  });
+  if (!moves.length) return null;
+  const sent = !!(state.stepAsk && state.stepAsk.sent);
+  return { moves, sent, anyPicked: moves.some(m => m.picked && !m.asked) };
 }
 
 /* Keep the move she is ON in the middle of the exercise list.

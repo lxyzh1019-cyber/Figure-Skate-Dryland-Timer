@@ -15,12 +15,12 @@ import { BODY_ZONES } from "./data.js";
 import { DAYS, BLOCK_ORDER, BLOCK_LABEL, LIGHT_ROUNDS, LIGHT_SESSION_POLICY, SIDE_SWITCH_BUFFER, INTENT_WORDS, MICRO_LOOP, BREATH_REHEARSAL, BREATH_SAY, MANTRA,
          exWork, exRepsDetail, exPrescription, prescriptionSegments, repSeconds, doseLines,
          needsSetup, SETUP_SECONDS,
-         VALGUS_FLOOR, VALGUS_PROGRESSIONS } from "./data.js";
+         VALGUS_FLOOR, VALGUS_PROGRESSIONS, STEPS, MORNING, WARMUP_ROUNDS, stationMove } from "./data.js";
 import { settings, configuredExerciseRest, configuredRoundRest, configuredSectionRest, saveSession, logEvent,
          loadDayProgress, saveDayProgress, clearDayProgress, gateLocked, creditValgusWeek, addSkipRecord,
          addXp, pendingDrawCount, claimSessionXp, athleteId, noteSessionXpAwarded, patchSession, sessionKey,
-         XP_VERSION, flaggedMoves, isAbnormalCheck, stampReadinessOutcome, loadSessions } from "./store.js";
-import { spokenDose } from "./plan.js";
+         XP_VERSION, flaggedMoves, isAbnormalCheck, stampReadinessOutcome, loadSessions, stationStep } from "./store.js";
+import { spokenDose, exAtRound } from "./plan.js";
 import { speak, speakIfIdle, speakAndWait, interruptSpeech, cancelSpeech, nextEncouragement, beep, endBeep, playCue, ensureAudio, voiceOn, speakSafety } from "./audio.js";
 import { APP_ID, DAY_LOAD_FIELD, FEATURES } from "./sport.js";
 import { recoveryDoseSecs, refTime, edmontonISO, todayISODate, plural } from "./util.js";
@@ -62,6 +62,7 @@ function blankSession() {
     running: false, paused: false, pauseReasons: [], pauseCount: 0,
     abort: false, skipExercise: false, forceDone: false, forceDoneAt: 0,
     byRepsResolver: null, intentResolver: null, microResolver: null,
+    remindLeft: null, remindMax: null, breakTitle: "", breakZone: "",
     // The "Did you get all N?" card — see repCheckPrompt.
     repCheckResolver: null,
     // The "Still tight?" card after a recovery move — see tightPrompt.
@@ -189,12 +190,25 @@ export const RECOVERY_SOURCE_DAY = "sunday";
    weekday resolving to Recovery reaches the same content by the same path. */
 export function assembleRecoveryCircuit(dayKey) {
   const day = DAYS[dayKey] || {};
+  /* ROUND 16 (Q8): a weekday her Body Check turned into Recovery runs the
+     morning stretch and one easy round of the day's warm-up (each station one
+     step below hers) — not the Sunday menu. Sunday keeps its own list. */
+  if (!(day.recovery && day.recovery.length) && Array.isArray(MORNING) && MORNING.length && day.blocks) {
+    const warm = (day.blocks.warmup || []).map(e => e && e.station
+      ? stationAt(e, Math.max(1, stepFor(e.station) - 1)) : e).filter(Boolean);
+    const exercises = MORNING.concat(warm);
+    return exercises.length ? [{ name: "Recovery", block: "recovery", rounds: 1, exercises }] : [];
+  }
   const src = (day.recovery && day.recovery.length) ? day : (DAYS[RECOVERY_SOURCE_DAY] || {});
   const menu = (src.recovery || []).map(r => {
     const { secs, eachSide } = recoveryDoseSecs(r.dose);
     // The screen's COACH TIP is the how-to `cue`; `why` is the planner's note.
-    return { name: r.name, block: "recovery", driver: "time", work: r.work || secs,
-      dose: r.dose, cue: r.cue || r.why, why: r.why, eachSide, rest: 3, area: r.area ?? null };
+    const m = { name: r.name, block: "recovery", driver: "time", work: r.work || secs,
+      dose: r.dose, cue: r.cue || r.why, why: r.why, eachSide: r.eachSide ?? eachSide, rest: 3, area: r.area ?? null };
+    // Round 16 Sunday: a timed part done in sets (rope 3 × 4 min, 2 min rest).
+    if (Number(r.timedSets) > 1) { m.timedSets = Number(r.timedSets); m.setRest = Number(r.setRest) || SIDE_SWITCH_BUFFER; }
+    if (r.openEnded) m.openEnded = true;
+    return m;
   });
   const exercises = menu.concat(src.recoveryHolds || []);
   if (!exercises.length) return [];
@@ -264,6 +278,35 @@ export function lowerLight(a, b) {
   return ia <= ib ? a : b;
 }
 
+/* ---- stations (round 16) ------------------------------------------------
+   A day lists a station as { station, base }; the move is built at the step a
+   grown-up set for her (stationStep in js/store.js, step 1 until set). Built
+   moves are kept per entry and step, so every assembly of the same day hands
+   back the same objects. */
+const _stationMemo = new WeakMap();
+function stepFor(key) { try { return stationStep(key); } catch { return 1; } }
+export function stationAt(entry, step, tag = "") {
+  let m = _stationMemo.get(entry);
+  if (!m) { m = new Map(); _stationMemo.set(entry, m); }
+  const k = tag + step;
+  if (!m.has(k)) {
+    if (tag === "w") {
+      /* WARM-UP: round 1 is one step below hers (floor 1), round 2 is her step. */
+      const top = stationAt(entry, step);
+      const low = stationAt(entry, Math.max(1, step - 1));
+      m.set(k, { ...top, byRound: [low, top] });
+    } else {
+      m.set(k, stationMove(STEPS, entry.station, step, entry.base));
+    }
+  }
+  return m.get(k);
+}
+export function resolveEntry(entry, bk) {
+  if (!entry || !entry.station) return entry;
+  const step = stepFor(entry.station);
+  return bk === "warmup" && WARMUP_ROUNDS > 1 ? stationAt(entry, step, "w") : stationAt(entry, step);
+}
+
 export function assembleCircuits(dayKey, light, opts = {}) {
   const day = DAYS[dayKey];
   if (!day) return [];
@@ -314,7 +357,10 @@ export function assembleCircuits(dayKey, light, opts = {}) {
   const order = BLOCK_ORDER.filter(bk => policy.blocks.includes(bk));
   order.forEach(bk => {
     if (skipBlocks.includes(bk)) return;
-    let exs = (day.blocks[bk] || []).slice();
+    let exs = (day.blocks[bk] || []).map(e => resolveEntry(e, bk)).filter(Boolean);
+    // Round 16: the warm-up runs WARMUP_ROUNDS rounds (2); other non-main
+    // blocks stay at one.
+    const blockRounds = bk === "warmup" ? Math.max(1, Number(WARMUP_ROUNDS) || 1) : 1;
     // Standing rule: jump rope hidden on double-session days.
     if (bk === "warmup" && day[DAY_LOAD_FIELD] === "double") {
       exs = exs.filter(ex => !/jump rope/i.test(ex.name));
@@ -336,10 +382,13 @@ export function assembleCircuits(dayKey, light, opts = {}) {
     /* Moves finished earlier today are not asked for again. A block that empties
        out entirely falls through the length check below and is simply not run,
        which is the same outcome as having its name on the done list. */
-    if (bk !== "main" && (skipMoves[bk] || []).length) {
+    if (bk !== "main" && blockRounds === 1 && (skipMoves[bk] || []).length) {
       const banked = skipMoves[bk];
       exs = exs.filter(ex => !banked.includes(ex.name));
     }
+    /* A warm-up of more than one round resumes by ROUND, not by name
+       (opts.warmupRoundsDone, from planResume): a move's name can be the same
+       in both rounds, so a banked name cannot say which round it was. */
     if (!exs.length) return;
     if (bk === "main" && rounds <= 0 && !mainPartial.length && !mainRedo.length) return;   // nothing owed
     if (bk === "main") {
@@ -361,15 +410,19 @@ export function assembleCircuits(dayKey, light, opts = {}) {
          that were short or skipped in that round are re-run, because the rest
          of it is already finished work and asking for it again is not a second
          chance, it is a punishment. */
+      /* Names are the ROUND's names: a station whose move changes per round
+         (round 16 physio) is "Airplane" in round 2, and that is the name the
+         ledger and the bank hold for it. */
+      const nameAt = (ex, round) => { const v = exAtRound(ex, round); return v ? v.name : null; };
       mainRedo.forEach(r => {
-        const again = exs.filter(ex => (r.names || []).includes(ex.name));
+        const again = exs.filter(ex => (r.names || []).includes(nameAt(ex, r.round)));
         if (again.length) {
           circuits.push({ name: BLOCK_LABEL[bk], block: bk, rounds: 1,
                           roundBase: r.round, partialRound: true, redo: true,
                           exercises: again });
         }
       });
-      const remainder = exs.filter(ex => !mainPartial.includes(ex.name));
+      const remainder = exs.filter(ex => !mainPartial.includes(nameAt(ex, roundOffset + 1)));
       const ragged = !!(mainPartial.length && remainder.length);
       /* The interrupted round is ONE OF THE ROUNDS STILL OWED, not an extra one
          in front of them. `rounds` is the remainder the caller computed from
@@ -393,8 +446,27 @@ export function assembleCircuits(dayKey, light, opts = {}) {
         circuits.push({ name: BLOCK_LABEL[bk], block: bk, rounds: fullRounds,
                         roundBase: base, exercises: exs });
       }
+    } else if (bk === "warmup" && blockRounds > 1) {
+      // A resume starts at the first warm-up round still open (planResume).
+      const from = Math.max(0, Math.min(blockRounds, Number(opts.warmupRoundsDone) || 0));
+      const had = opts.warmupRagged || [];
+      const nameAt = (ex, round) => { const v = exAtRound(ex, round); return v ? v.name : null; };
+      const rest = from < blockRounds && had.length
+        ? exs.filter(ex => !had.includes(nameAt(ex, from + 1))) : null;
+      if (rest && rest.length) {
+        // The round she stopped in: only what she has not done of it.
+        circuits.push({ name: BLOCK_LABEL[bk], block: bk, rounds: 1,
+                        roundBase: from + 1, partialRound: true, exercises: rest });
+        if (from + 1 < blockRounds) {
+          circuits.push({ name: BLOCK_LABEL[bk], block: bk, rounds: blockRounds - from - 1,
+                          roundBase: from + 2, exercises: exs });
+        }
+      } else if (from < blockRounds) {
+        circuits.push({ name: BLOCK_LABEL[bk], block: bk, rounds: blockRounds - from,
+                        roundBase: from + 1, exercises: exs });
+      }
     } else {
-      circuits.push({ name: BLOCK_LABEL[bk], block: bk, rounds: 1,
+      circuits.push({ name: BLOCK_LABEL[bk], block: bk, rounds: blockRounds,
                       roundBase: 1, exercises: exs });
     }
     if (bk === "main" && policy.blocks.includes("prep")
@@ -454,7 +526,7 @@ export function countExpectedWork(circuits) {
   let n = 0;
   (circuits || []).forEach(c => {
     for (let r = 1; r <= c.rounds; r++) {
-      c.exercises.forEach(ex => { if (!(ex.rounds && r > ex.rounds)) n++; });
+      c.exercises.forEach(ex => { if (exAtRound(ex, roundNumber(c, r))) n++; });
     }
   });
   return n;
@@ -479,7 +551,7 @@ export function countExpectedByRound(circuits) {
     if (c.block !== "main") return;
     for (let r = 1; r <= c.rounds; r++) {
       let n = 0;
-      c.exercises.forEach(ex => { if (!(ex.rounds && r > ex.rounds)) n++; });
+      c.exercises.forEach(ex => { if (exAtRound(ex, roundNumber(c, r))) n++; });
       // The ABSOLUTE round, so a resume's remainder round and the full rounds
       // that follow it do not both claim round 1 — see roundBase in
       // assembleCircuits. The remainder therefore declares its own smaller size,
@@ -498,10 +570,15 @@ export function estimateSessionSecs(circuits) {
   const roundRest = configuredRoundRest();
   circuits.forEach(c => {
     for (let r = 1; r <= c.rounds; r++) {
-      let exInRound = 0;
-      c.exercises.forEach(ex => {
-        if (ex.rounds && r > ex.rounds) return;
+      let exInRound = 0, restAfter = 0, lastChange = null;
+      c.exercises.forEach(station => {
+        const ex = exAtRound(station, roundNumber(c, r));
+        if (!ex) return;
         exInRound++;
+        // The change time after this move, when the plan sets one (round 16
+        // core stations: 10 s); otherwise the session's rest setting.
+        const gap = Number.isFinite(ex.change) ? ex.change : exRest;
+        restAfter += gap; lastChange = gap;
         // Every setup move is preceded by some break, and the runner lengthens
         // that break by exactly this much — see setupSecs.
         total += setupSecs(ex);
@@ -513,14 +590,18 @@ export function estimateSessionSecs(circuits) {
           // display string with the same regex that never matched.
           const p = exPrescription(ex);
           total += p.totalReps * repSeconds(p, settings.secondsPerRep || 3)
-                 + Math.max(0, p.segments - 1) * SIDE_SWITCH_BUFFER
+                 + segmentGapsSecs(ex, p)
                  + (p.keepGoingSeconds || 0);
         } else {
-          total += exWork(ex) + (ex.eachSide ? SIDE_SWITCH_BUFFER : 0);
+          total += exWork(ex) + (ex.eachSide ? SIDE_SWITCH_BUFFER : 0)
+                 + (ex.timedSets > 1 ? (ex.timedSets - 1) * (ex.setRest || SIDE_SWITCH_BUFFER) : 0);
         }
       });
-      total += exRest * Math.max(0, exInRound - 1);
-      if (r < c.rounds) total += roundRest;
+      // Rest between moves: the gap after every move but the last of the round.
+      total += Math.max(0, restAfter - (lastChange == null ? 0 : lastChange));
+      // A round whose moves set a change time rests that long between rounds
+      // too (round 16, Q4); any other round rests the round-rest setting.
+      if (r < c.rounds) total += lastChange != null && c.exercises.some(e => Number.isFinite(e.change)) ? lastChange : roundRest;
     }
   });
   total += Math.max(0, circuits.length - 1) * configuredSectionRest();
@@ -675,6 +756,16 @@ async function runOneRep(ex, p, n, stopped) {
 
 /* The reset between two segments. Done here means "skip the wait", not "end
    the exercise" — advance() routes it to the countdown, not the resolver. */
+/* Seconds of resets inside one counted move: 5 s at every side, direction and
+   set change, except that a move with `setRest` (round 16: pull-ups 10 s)
+   rests that long between its sets. One rule for the runner and the estimate. */
+export function segmentGapsSecs(ex, p) {
+  const gaps = Math.max(0, (p.segments || 1) - 1);
+  const setGaps = Math.max(0, (p.sets || 1) - 1);
+  const extra = ex && ex.setRest ? ex.setRest - SIDE_SWITCH_BUFFER : 0;
+  return gaps * SIDE_SWITCH_BUFFER + Math.min(setGaps, gaps) * extra;
+}
+
 async function segmentBreak(seg) {
   setPhase("sideswitch");
   /* Stamped before the line is spoken, like the rests: she is switching sides
@@ -686,9 +777,13 @@ async function segmentBreak(seg) {
   const switchSince = Date.now();
   const line = seg.transition === "side"      ? (seg.sideName ? `Nice. Switch to the ${seg.sideName} — five to reset.` : "Nice. Switch sides — five to reset.")
              : seg.transition === "direction" ? "Nice. Other direction — five to reset."
-             :                                  "Nice. Next set — five to reset.";
+             : (sess.currentEx && sess.currentEx.setRest && sess.currentEx.setRest !== SIDE_SWITCH_BUFFER)
+               ? `Nice. Next set — ${sess.currentEx.setRest} seconds to reset.`
+               :                                  "Nice. Next set — five to reset.";
   await speakAndWait(line);
-  return countdown(SIDE_SWITCH_BUFFER, { since: switchSince });
+  const isSet = seg.transition !== "side" && seg.transition !== "direction";
+  const gap = isSet && sess.currentEx && sess.currentEx.setRest ? sess.currentEx.setRest : SIDE_SWITCH_BUFFER;
+  return countdown(gap, { since: switchSince });
 }
 
 /* A prescribed range ("2–3 clean reps", "8–10/side") counts the LOW number —
@@ -808,6 +903,31 @@ async function runPrescribedReps(ex) {
     };
   });
 
+  /* THE STATION'S CLOCK, as a reminder only (round 16, R1). A counted station
+     with a length shows a countdown beside the count; at zero it says "Time"
+     once. It never ends the move: the coach keeps counting and she taps Done. */
+  let remindTimer = null;
+  sess.remindLeft = null; sess.remindMax = null;
+  if (ex.remindSecs > 0) {
+    // Paused time does not count: the reminder is her working time.
+    let elapsed = 0, last = Date.now();
+    sess.remindLeft = ex.remindSecs; sess.remindMax = ex.remindSecs;
+    let said = false, cued = false;
+    remindTimer = setInterval(() => {
+      if (stopped) { clearInterval(remindTimer); return; }
+      const now = Date.now();
+      if (!sess.paused) elapsed += now - last;
+      last = now;
+      const left = Math.max(0, ex.remindSecs - Math.floor(elapsed / 1000));
+      if (left !== sess.remindLeft) { sess.remindLeft = left; notify("tick"); }
+      // The cue sounds at zero; the words wait for a gap in the count.
+      if (left === 0 && !said) {
+        if (!cued) { cued = true; playCue("rest"); }
+        said = speakIfIdle("Time. Finish the rep, then tap Done.");
+      }
+    }, 250);
+  }
+
   const workLoop = (async () => {
     for (let i = 0; i < segments.length; i++) {
       const seg = segments[i];
@@ -839,6 +959,8 @@ async function runPrescribedReps(ex) {
 
   let result = await finished;
   stopped = true;
+  if (remindTimer) clearInterval(remindTimer);
+  sess.remindLeft = null; sess.remindMax = null;
   await workLoop;
   sess.sideLabel = ""; sess.sideName = "";
   sess.segmentLabel = "";
@@ -1061,6 +1183,7 @@ function exerciseStatus(ex, wasSkipped, actualSecs, plannedSecs) {
     if (!sess.repsCounted || actualSecs < MIN_EXERCISE_SECS) return "skipped";
     return sess.repsCounted >= sess.repsTarget ? "done" : "partial";
   }
+  if (ex.openEnded && actualSecs >= MIN_EXERCISE_SECS) return "done";
   return timedExerciseStatus(actualSecs, plannedSecs);
 }
 
@@ -1098,7 +1221,9 @@ function recordExercise(ex, circuit, ci, ei, r, wasSkipped) {
     segmentsPlanned: ex.byReps ? sess.segmentsPlanned : (ex.eachSide ? 2 : 1),
     segmentsDone: ex.byReps ? sess.segmentsDone : 0,
     status: exerciseStatus(ex, wasSkipped, actualSecs, plannedSecs),
-    at: Date.now()
+    at: Date.now(),
+    // Round 16: which station and step this move was (weekly report, step-up ask).
+    ...(ex.station ? { station: ex.station, step: ex.step || 1 } : {})
   };
   sess.repsCounted = 0; sess.repsTarget = 0; sess.repNow = 0;
   sess.segmentsDone = 0; sess.segmentsPlanned = 0;
@@ -1225,7 +1350,10 @@ export function perExerciseFromLedger(ledger) {
    starts again from the top of the recovery menu, and that is fine: it is a
    short pass, and inventing a second progress namespace would be a second
    thing to get wrong. */
-function isCareSession(s = sess) { return !!(s.recovery || s.spa); }
+/* Not the training day's work: recovery, Sunday, and (round 16) the morning
+   stretch. None of them reads or writes the day's progress record. Only
+   recovery and Sunday are CARE (the "Still tight?" step, the care verdict). */
+function isCareSession(s = sess) { return !!(s.recovery || s.spa || s.morning); }
 
 /* Nothing may touch the training day's progress record from a run that is not
    the training day: a try-it run is a rehearsal, and care is not the day at all
@@ -1339,7 +1467,6 @@ function bankMove(row) {
     // below still has to happen, so this no longer returns out of the function.
     if (!list.includes(row.name)) {
       list.push(row.name);
-      prog.bankedCredit = Number(prog.bankedCredit) + 1;
       // Finishing it properly retires the "cut short" mark.
       if (prog.partials[block]) {
         prog.partials[block] = prog.partials[block].filter(n => n !== row.name);
@@ -1347,10 +1474,15 @@ function bankMove(row) {
     }
     // The row itself, keyed the way the log keys a planned move, so the day
     // record can merge it against the log by name and never twice.
+    /* The CREDIT is paid per row too (round 16). It was paid per name, which
+       was one row while the warm-up ran once; it runs twice now, and at step 1
+       a move has the same name in both rounds, so a day trained in two sittings
+       came out a round of warm-up short and could never read complete. */
     const id = logicalRowId(row);
     if (!prog.rows.some(r => logicalRowId(r) === id)) {
       prog.rows.push({ block, name: row.name, round: Number(row.round || 1), status: "done",
                        secs: Number(row.actualSecs) || 0 });
+      prog.bankedCredit = Number(prog.bankedCredit) + 1;
     }
   }
   /* A MOVE SHE TAPPED DONE ON IS A MOVE SHE HAS BEEN THROUGH.
@@ -1404,12 +1536,16 @@ function unbankMove(row) {
   const id = logicalRowId(row);
   const hadRow = prog.rows.some(r => logicalRowId(r) === id);
   if (!wasDone && !wasCut && !hadRow) return;
-  if (wasDone) {
-    prog.moves[block] = list.filter(n => n !== row.name);
+  // The proof row goes with it: a row the ledger no longer holds is not proof.
+  // The credit follows the row (see bankMove); the name stays finished while
+  // another round of the same move still has its row.
+  if (hadRow) {
+    prog.rows = prog.rows.filter(r => logicalRowId(r) !== id);
     prog.bankedCredit = Math.max(0, Number(prog.bankedCredit) - 1);
   }
-  // The proof row goes with it: a row the ledger no longer holds is not proof.
-  if (hadRow) prog.rows = prog.rows.filter(r => logicalRowId(r) !== id);
+  if (wasDone && !prog.rows.some(r => r.block === block && r.name === row.name)) {
+    prog.moves[block] = list.filter(n => n !== row.name);
+  }
   if (wasCut) prog.partials[block] = cut.filter(n => n !== row.name);
   saveDayProgress(sess.dayKey, prog);
 }
@@ -1545,11 +1681,14 @@ async function runExtraRound(ex) {
     sess.skipExercise = false;
     return r === "abort" ? "abort" : sess.backTo != null ? "back" : r === "skip" ? "skip" : "done";
   }
-  const work = exWork(ex);
+  // A move done in timed holds (the stretch's 3 × 30 s) gets one more HOLD.
+  const sets = Number(ex.timedSets) > 1;
+  const work = sets ? Math.floor(exWork(ex) / ex.timedSets) : exWork(ex);
+  const sides = ex.eachSide && !sets;
   sess.timerSecs = work; sess.timerMax = work;
-  sess.sideName = ex.eachSide ? "left side" : "";
+  sess.sideName = sides ? "left side" : "";
   setPhase("work");
-  await announce(ex.name + " — one more round." + (ex.eachSide ? " Left side first." : "") + " Three, two, one, go.");
+  await announce(ex.name + (sets ? " — one more hold." : " — one more round.") + (sides ? " Left side first." : "") + " Three, two, one, go.");
   if (sess.abort) return "abort";
   if (sess.backTo != null) return "back";
   const run = async (secs) => {
@@ -1557,7 +1696,7 @@ async function runExtraRound(ex) {
     if (r === "skip") sess.skipExercise = false;
     return r;
   };
-  if (ex.eachSide) {
+  if (sides) {
     const half = Math.floor(work / 2);
     sess.sideLabel = `${half}s left side`; sess.sideName = "left side";
     const a = await run(half);
@@ -1687,9 +1826,11 @@ export function buildSteps(circuits) {
   const steps = [];
   (circuits || []).forEach((circuit, ci) => {
     for (let r = 1; r <= circuit.rounds; r++) {
-      circuit.exercises.forEach((ex, ei) => {
-        if (ex.rounds && r > ex.rounds) return;
-        steps.push({ s: steps.length, ci, r, ei, ex, circuit, absRound: roundNumber(circuit, r) });
+      circuit.exercises.forEach((station, ei) => {
+        const absRound = roundNumber(circuit, r);
+        const ex = exAtRound(station, absRound);
+        if (!ex) return;
+        steps.push({ s: steps.length, ci, r, ei, ex, circuit, absRound });
       });
     }
   });
@@ -1744,7 +1885,7 @@ export function buildSteps(circuits) {
 export function dayFragmentsFromLog(dayKey, isoDate = null) {
   const iso = isoDate || todayISODate();
   return loadSessions().filter(s => s && !s.practice && s.dayKey === dayKey
-    && s.sessionType !== "recovery" && s.sessionType !== "spa"
+    && s.sessionType !== "recovery" && s.sessionType !== "spa" && s.sessionType !== "morning"
     && workoutDate([s]) === iso);
 }
 
@@ -1758,6 +1899,22 @@ export function lockedLightFromLog(frags) {
     if (!l) return lo;
     return lo ? lowerLight(lo, l) : l;
   }, null);
+}
+
+/* THE LIGHT TODAY'S TRAINING ALREADY HOLDS (round 16, R4). The Body Check
+   comes before the first training part and its light holds for the day, so a
+   second part (warm-up now, main set later) starts on that light without a
+   second check. Null when nothing has been trained today, or when a sitting
+   today ended on a pain stop: then the check runs again, as it always has. */
+export function heldLightToday(dayKey) {
+  const frags = dayFragmentsFromLog(dayKey);
+  /* A pain stop in ANY sitting today — the stretch and care rows included —
+     sends the next training part back through the Body Check. */
+  const iso = todayISODate();
+  const anyToday = loadSessions().filter(s => s && !s.practice && s.dayKey === dayKey && workoutDate([s]) === iso);
+  if (anyToday.some(s => s && (s.safetyStop || s.pain))) return null;
+  const prog = loadDayProgress(dayKey);
+  return lowerOrNull(prog && prog.lockedLight, lockedLightFromLog(frags));
 }
 
 /* And the day's round cap after a tier drop, likewise: `dayRoundsPlanned` is
@@ -1815,14 +1972,15 @@ export function dayPlanState(dayKey, opts = {}) {
   const seen = new Set(), didMove = new Set(), touched = new Set();
   circuits.forEach(c => {
     const base = Number.isFinite(Number(c.roundBase)) ? Number(c.roundBase) : 1;
-    let bPlanned = 0, bDone = 0, bPerformed = 0, bSkipped = 0, bSecs = 0;
+    let bPlanned = 0, bDone = 0, bPerformed = 0, bSkipped = 0;
     for (let r = 1; r <= c.rounds; r++) {
-      c.exercises.forEach(ex => {
-        if (ex.rounds && r > ex.rounds) return;
+      c.exercises.forEach(station => {
         const round = base + r - 1;
+        const ex = exAtRound(station, round);
+        if (!ex) return;
         const id = logicalRowId({ block: c.block, round, name: ex.name });
         const row = byId.get(id);
-        planned++; bPlanned++; bSecs += refTime(ex);
+        planned++; bPlanned++;
         seen.add(ex.name);
         const status = !row ? "missing"
           : row.banked ? "banked"
@@ -1855,7 +2013,9 @@ export function dayPlanState(dayKey, opts = {}) {
       block: c.block, name: c.name, rounds: c.rounds,
       perRound: c.exercises.length,
       planned: bPlanned, done: bDone, performed: bPerformed, skipped: bSkipped,
-      mins: Math.max(1, Math.round(bSecs / 60))
+      /* The same estimate as the parts and the session screen (round 16,
+         decision 3A): work, change and rest — not work seconds alone. */
+      mins: Math.max(1, Math.round(estimateSessionSecs([c]) / 60))
     });
   });
 
@@ -1910,7 +2070,20 @@ export function planResume(dayKey, light = "green", opts = {}) {
      the main-round arithmetic below is priced off finished work alone. */
   const logBankable = redoPartials ? logDone : logRows.filter(r => r &&
     (r.status === "done" || (r.status === "partial" && r.block !== "main")));
-  const logRounds = care ? 0 : mainRoundsFromLedger(logRows, null, OUTCOME_VERSION);
+  /* A logged round counts only against what that round ASKED FOR. With no
+     expected size, a round she stopped in after one move read as a finished
+     round (one row, all done), so the resume skipped to the next round and ran
+     the rest of this one under the next round's number — with round variants
+     (round 16) that is the next round's move. Each sitting saves its own
+     per-round ask; the largest one for a round is the round's full size (a
+     resumed sitting declares only the remainder it ran). */
+  const logExpected = {};
+  logFrags.forEach(f => Object.entries((f && f.expectedByRound) || {}).forEach(([rd, n]) => {
+    const v = Number(n);
+    if (Number.isFinite(v) && v > 0) logExpected[rd] = Math.max(logExpected[rd] || 0, v);
+  }));
+  const logRounds = care ? 0 : mainRoundsFromLedger(logRows,
+    Object.keys(logExpected).length ? logExpected : null, OUTCOME_VERSION);
   /* The main rounds she is asking back, grouped by the round they belong to.
      `logRows` is already merged, which is the whole point: once she has redone
      round one it no longer reads short, so the offer stops being made instead
@@ -1976,6 +2149,40 @@ export function planResume(dayKey, light = "green", opts = {}) {
     prog && Number.isFinite(Number(prog.roundsCap)) ? Number(prog.roundsCap) : Infinity,
     roundsCapFromLog(logFrags));
   const mainOwed = care ? 0 : Math.max(0, Math.min(roundsForLight(finalLight), roundsCap) - bankedRounds);
+  /* THE WARM-UP'S ROUNDS ALREADY BEHIND HER (round 16: two rounds). A round
+     counts when every warm-up move of THAT round has a row in today's log —
+     done, or cut short unless she asked for those back — so a resume starts at
+     the first round still open instead of the whole warm-up again. In that
+     round, the moves she already has a row for are not asked for again (the
+     ragged round, as in the main set). Rows are matched by ROUND and name:
+     round 1 and round 2 can be the same move, so a name alone cannot say
+     which round it finished. */
+  let warmupRoundsDone = 0;
+  let warmupRagged = [];
+  if (!care) {
+    const wu = assembleCircuits(dayKey, finalLight, { mainRounds: 0 }).find(c => c.block === "warmup");
+    const counted = r => r && r.block === "warmup"
+      && (r.status === "done" || (!redoPartials && r.status === "partial"));
+    // The log, and the day-progress record's rows: a sitting that never
+    // reached finalize (a crash) is only on the record.
+    const warmRows = logRows.concat((prog && Array.isArray(prog.rows)) ? prog.rows : []);
+    if (wu) {
+      for (let rd = 1; rd <= wu.rounds; rd++) {
+        const names = wu.exercises.map(ex => { const v = exAtRound(ex, rd); return v ? v.name : null; }).filter(Boolean);
+        const all = names.every(n => warmRows.some(r => counted(r) && Number(r.round) === rd && r.name === n));
+        if (!all) {
+          /* The round she stopped in: what has a row in it, plus — unless she
+             asked for them back — a move the record lists as cut short (the
+             record keeps those by name only, so a name of THIS round). */
+          const cutShort = redoPartials ? [] : ((prog && prog.partials && prog.partials.warmup) || []);
+          warmupRagged = names.filter(n => cutShort.includes(n)
+            || warmRows.some(r => counted(r) && Number(r.round) === rd && r.name === n));
+          break;
+        }
+        warmupRoundsDone = rd;
+      }
+    }
+  }
   const circuits = care
     ? assembleCircuits(dayKey, finalLight, { skip: [] })
     : assembleCircuits(dayKey, finalLight, {
@@ -1986,7 +2193,9 @@ export function planResume(dayKey, light = "green", opts = {}) {
         mainRedo,
         // Rounds already on disk, so this sitting's rows are numbered as rounds
         // OF THE DAY and cannot collide with the earlier sitting's.
-        roundOffset: bankedRounds
+        roundOffset: bankedRounds,
+        warmupRoundsDone,
+        warmupRagged
       });
   /* The log rows go back with the plan because the session screen needs them:
      the list shows the WHOLE day with her history on it, and these are where
@@ -2177,7 +2386,23 @@ function replayExStatus() {
 /* ============================================================
    MAIN RUNNER
    ============================================================ */
-export async function startSession({ dayKey, light = "green", mode = null, suggestedLight = null, readiness = null, redoPartials = false }) {
+/* The morning stretch (round 16) as one circuit. Its own record, never the
+   day's training: see isCareSession and the "morning" session type. */
+export function morningCircuits() {
+  return (Array.isArray(MORNING) && MORNING.length)
+    ? [{ name: BLOCK_LABEL.morning || "Morning stretch", block: "morning", rounds: 1, roundBase: 1, exercises: MORNING }]
+    : [];
+}
+
+/* ONE PART OF THE DAY (round 16, R4). `parts` lists what this sitting runs —
+   ["warmup"], ["main"], or both. The day's plan, its progress record and its
+   completion are unchanged; a sitting simply leaves the other part for later. */
+export function circuitsForParts(circuits, parts) {
+  if (!Array.isArray(parts) || !parts.length) return circuits;
+  return (circuits || []).filter(c => parts.includes(c.block));
+}
+
+export async function startSession({ dayKey, light = "green", mode = null, suggestedLight = null, readiness = null, redoPartials = false, parts = null }) {
   if (sess.running) return;
   const day = DAYS[dayKey];
   if (!day) return;
@@ -2189,12 +2414,13 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
   // Recovery is an explicit MODE, not a light with zero rounds — the whole
   // point of the check is that a sore day gets recovery rather than a shortened
   // workout, because "a shortened workout" is still a workout.
-  const resolvedLight = day.spa ? "recovery" : light;
+  const isMorning = mode === "morning";
+  const resolvedLight = isMorning ? "green" : day.spa ? "recovery" : light;
   // Sunday is recovery because the CALENDAR says so, not because anyone
   // overrode the check — so there is no override to record on a spa day.
-  const resolvedSuggestion = day.spa ? "recovery" : (suggestedLight || resolvedLight);
-  const isRecovery = resolvedLight === "recovery";
-  const sessionMode = isRecovery ? "recovery" : (mode || "normal");
+  const resolvedSuggestion = isMorning ? "green" : day.spa ? "recovery" : (suggestedLight || resolvedLight);
+  const isRecovery = !isMorning && resolvedLight === "recovery";
+  const sessionMode = isMorning ? "morning" : isRecovery ? "recovery" : (mode || "normal");
   /* THE LIGHT A WORKOUT STARTS UNDER IS THE LIGHT IT FINISHES UNDER.
 
      The day's progress record has carried the light all along and nothing read
@@ -2217,7 +2443,10 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
 
      All of that — and the same-day resume that skips what is already banked —
      is planResume's, so the Today card can ask the identical question. */
-  const plan = planResume(dayKey, resolvedLight, { redoPartials });
+  const plan = isMorning
+    ? { circuits: morningCircuits(), light: "green", prog: null, bankedRounds: 0, mainOwed: 0, roundsCap: null, logRows: [] }
+    : planResume(dayKey, resolvedLight, { redoPartials });
+  if (!isMorning && !isRecovery && !day.spa) plan.circuits = circuitsForParts(plan.circuits, parts);
   const prog = plan.prog;
   Object.assign(sess, blankSession(), {
     running: true, dayKey, mode: sessionMode,
@@ -2228,7 +2457,9 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
     // analytics can read what was actually trained.
     suggestedLight: resolvedSuggestion,
     recovery: isRecovery,
-    spa: !!day.spa,
+    spa: !isMorning && !!day.spa,
+    morning: isMorning,
+    parts: Array.isArray(parts) && parts.length ? parts.slice() : null,
     /* The body check behind this session, carried onto the record so the zones
        she marked travel with the training log instead of being overwritten by
        tomorrow's check. Only an ABNORMAL check is carried: an all-green one adds
@@ -2254,7 +2485,8 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
      grown-up for every resume the lock lowered — "green → red · Lowered below
      the body check" in the one log a parent reads for real overrides. */
   sess.wasOverridden = resolvedSuggestion !== resolvedLight;
-  stampReadinessOutcome(plan.light, sess.wasOverridden);
+  // The stretch is not the day's training: it has no Body Check behind it.
+  if (!isMorning) stampReadinessOutcome(plan.light, sess.wasOverridden);
 
   const bankedRounds = plan.bankedRounds;
   const mainOwed = plan.mainOwed;
@@ -2327,7 +2559,7 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
   sess.listCircuits = isCareSession() ? sess.circuits : dayCircuits;
   sess.priorRows = isCareSession() ? [] : (plan.logRows || []);
   sess.plannedSecs = Math.max(sess.dayPlannedSecs, estimateSessionSecs(sess.circuits)) + 8;
-  sess.roundsPlanned = (sess.spa || sess.recovery) ? 0 : mainOwed;
+  sess.roundsPlanned = (sess.spa || sess.recovery || sess.morning) ? 0 : mainOwed;
   /* WHAT THE DAY ASKED FOR, and how much of it was already done.
 
      `mainOwed` above is a REMAINDER, and it was the only rounds number anything
@@ -2342,7 +2574,7 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
      rounds" on the finish screen, next to XP and a streak that were both
      judging all three. The record already carries day-wide expectedWork and
      bankedCredit for exactly this reason; rounds were the omission. */
-  sess.dayRoundsPlanned = (sess.spa || sess.recovery) ? 0 : dayRounds;
+  sess.dayRoundsPlanned = (sess.spa || sess.recovery || sess.morning) ? 0 : dayRounds;
   sess.bankedRounds = isCareSession() ? 0 : bankedRounds;
   // Computed here rather than at finalize, because the LIVE round check and the
   // saved record must be judged against the same expected counts. Deriving it
@@ -2368,8 +2600,9 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
      the same thing it means on every move. */
   setPhase("greeting");
   playCue("work");
-  const greetCut = await announce(sess.spa || sess.recovery
-    ? (sess.spa ? "Spa Sunday. Easy recovery, slow and gentle."
+  const greetCut = await announce(sess.spa || sess.recovery || sess.morning
+    ? (sess.morning ? "Morning stretch. Easy and slow — stay at a six or seven out of ten."
+       : sess.spa ? "Spa Sunday. Easy recovery, slow and gentle."
        : "Recovery today. No workout — just easy, gentle care. Well done for checking in honestly.")
     : "Say it out loud with me, loud and proud: " + dayMantra + " " +
       "Your light today is " + lightLabel + ". Starting with " + firstEx + ".");
@@ -2478,7 +2711,46 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
       if (wentBack()) { back(); continue; }
       resetExerciseClock();
 
-      if (ex.eachSide) {
+      if (ex.timedSets > 1) {
+        /* A HOLD DONE IN SETS (round 16 stretch: 3 × 30 s, 10 s between). The
+           clock runs each hold; between them a short reset, the same screen a
+           rep move's set change uses. Skip in a reset ends the move. */
+        const n = ex.timedSets;
+        const hold = Math.floor(work / n);
+        let cut = false;
+        // Sunday rope counts ROUNDS; a stretch counts HOLDS. The rest between
+        // them is a rest, not a side switch: the screen says so (breakTitle).
+        const unit = ex.openEnded ? "Round" : "Hold";
+        for (let k = 1; k <= n && !cut; k++) {
+          sess.sideLabel = `${unit} ${k} of ${n}`;
+          if (k > 1) {
+            sess.breakTitle = `Rest — ${unit.toLowerCase()} ${k} next`; sess.breakZone = "REST";
+            setPhase("sideswitch");
+            const since = Date.now();
+            await speakAndWait(`Nice. Rest ${ex.setRest || SIDE_SWITCH_BUFFER} seconds, then ${unit.toLowerCase()} ${k}.`);
+            if (sess.abort) return finalize(false);
+            if (wentBack()) break;
+            const rr = await countdown(ex.setRest || SIDE_SWITCH_BUFFER, { since });
+            if (rr === "abort") return finalize(false);
+            /* Done in the rest between holds or rounds skips the wait and starts
+               the next one (as in a counted move's set change); only Skip or
+               Back end the move. */
+            sess.breakTitle = ""; sess.breakZone = "";
+            if (rr === "back" || rr === "skip") { cut = true; break; }
+            setPhase("work");
+            await announce(`${unit} ${k}. Go.`);
+            if (sess.abort) return finalize(false);
+            if (wentBack()) break;
+          }
+          const rh = await countdown(hold);
+          if (rh === "abort") return finalize(false);
+          // Done on an open-ended round (500 skips reached) ends that round only.
+          if (rh === "cut" && ex.openEnded) continue;
+          if (rh === "back" || rh === "skip" || rh === "cut") cut = true;
+        }
+        sess.sideLabel = ""; sess.breakTitle = ""; sess.breakZone = "";
+        if (wentBack()) { back(); continue; }
+      } else if (ex.eachSide) {
         const half = Math.floor(work / 2);
         sess.sideLabel = `${half}s left side`; sess.sideName = "left side";
         const r3 = await countdown(half);
@@ -2546,7 +2818,8 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
        rounds, never on a zone she marked sore in today's Body Check. The extra
        rounds are care, not owed work: they add no ledger row, so "8 of 8 moves"
        and the day's completion are unchanged. See tightLoop. */
-    if (isCareSession() && row.status !== "skipped") {
+    // Not after an open-ended part (Sunday rope): "one more round" of it is not care.
+    if (isCareSession() && !sess.morning && row.status !== "skipped" && !ex.station && !ex.openEnded) {
       const tl = await tightLoop(ex);
       if (tl === "abort" || sess.abort) return finalize(false);
       if (tl === "back" || wentBack()) { back(); continue; }
@@ -2611,7 +2884,10 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
         if (wentBack()) { back(); continue; }
         if (voiceOn()) speakIfIdle("Did that feel different from the first round? Just ask yourself.");
         const leadTime = upcomingEx && HARD_EXERCISES.has(upcomingEx.name) ? 8 : 5;
-        const result = await countdown(configuredRoundRest() + setupSecs(upcomingEx), {
+        // A round of stations with a change time rests that long between
+        // rounds too (round 16, Q4: 10 s); other rounds keep the setting.
+        const roundGap = Number.isFinite(ex.change) ? ex.change : configuredRoundRest();
+        const result = await countdown(roundGap + setupSecs(upcomingEx), {
           since: restSince,
           onTick: (rem) => {
             if (rem === leadTime && upcomingEx) {
@@ -2642,7 +2918,7 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
         if (result === "abort") return finalize(false);
         if (result === "back") { back(); continue; }
       } else {
-        let restDuration = configuredExerciseRest();
+        let restDuration = Number.isFinite(ex.change) ? ex.change : configuredExerciseRest();
         if (sess.justSkipped) restDuration = Math.max(restDuration, 4);
         sess.justSkipped = false;
         // The gear comes out of the rest, not out of her working time.
@@ -2925,27 +3201,30 @@ export function finalize(completed) {
     session: "morning",
     planVersion: "2026.2",
     xpVersion: XP_VERSION,     // marks a row whose XP counted the rounds trained
-    sessionType: sess.recovery && !sess.spa ? "recovery" : sess.spa ? "spa" : "main",
+    sessionType: sess.morning ? "morning" : sess.recovery && !sess.spa ? "recovery" : sess.spa ? "spa" : "main",
+    // Round 16 (R2): a Sunday saved under the new rule pays the show-up credit.
+    ...(sess.spa ? { careXp: true } : {}),
+    ...(sess.parts ? { parts: sess.parts } : {}),
     lightResult: sess.light,
     suggestedLight: sess.suggestedLight || sess.light,
     wasOverridden: !!sess.wasOverridden,   // a grown-up moved it — see startSession
     ...(sess.readinessDetail || {}),   // zones + answers, abnormal checks only
     // What was actually trained, and what the day asked for — two different
     // numbers. Storing only the planned one is what paid 150% for one day.
-    roundsDone: (sess.spa || sess.recovery) ? 0 : sess.roundsCompleted,
+    roundsDone: (sess.spa || sess.recovery || sess.morning) ? 0 : sess.roundsCompleted,
     roundsPlanned: sess.roundsPlanned,
     // The day's own ask, and what it had already been paid in rounds — so a
     // resumed sitting can be reported against the day rather than against its
     // own leftovers. See dayRoundsPlanned in js/store.js.
-    dayRoundsPlanned: (sess.spa || sess.recovery) ? 0 : sess.dayRoundsPlanned,
-    bankedRounds: (sess.spa || sess.recovery) ? 0 : (sess.bankedRounds || 0),
+    dayRoundsPlanned: (sess.spa || sess.recovery || sess.morning) ? 0 : sess.dayRoundsPlanned,
+    bankedRounds: (sess.spa || sess.recovery || sess.morning) ? 0 : (sess.bankedRounds || 0),
     blocksCompleted: sess.blocksCompleted,
     safetyStop,
     ledger: sess.ledger || [],
     perExercise: perExerciseFromLedger(sess.ledger),
     microLoop: sess.microLoop || null,
     intentWord: sess.intentWord || null,
-    prSentinel: (sess.spa || sess.recovery) ? null : day.prSentinel || null,
+    prSentinel: (sess.spa || sess.recovery || sess.morning) ? null : day.prSentinel || null,
     skippedCount: sess.skipped.length,
     pauseCount: sess.pauseCount || 0,
     pausedSecs: sess.pausedSecs,
@@ -2974,7 +3253,7 @@ export function finalize(completed) {
     // What the day had already been paid before this sitting started. Saved on
     // the row so the record scores the same tomorrow, and after a cloud restore,
     // as it did on the finish screen tonight.
-    bankedCredit: (sess.spa || sess.recovery) ? 0 : (sess.bankedCredit || 0),
+    bankedCredit: (sess.spa || sess.recovery || sess.morning) ? 0 : (sess.bankedCredit || 0),
     /* AND THE PROOF BEHIND THE COUNT. A sitting that never reached finalize —
        the iPad slept, the app was evicted — left its work only in the device's
        day-progress record, which is cleared the moment a later sitting saves a

@@ -65,12 +65,16 @@ export const UNGATED_ACTIONS = [
   "selectDay", "toggleBlock", "toggleBlocks", "logScope", "progressScope",
   "setGuTab", "setGsScope", "formCheckMonth", "dismissStorageError",
   // her own session, start to finish
-  "goSession", "goSessionRedo", "goExplore", "exitExplore", "goBack", "goToMove",
+  "goSession", "goSessionRedo", "goExplore",
+  // the three parts of today (round 16): the stretch, one part, all together
+  "startMorning", "goPart", "goChain", "goChainNext", "exitExplore", "goBack", "goToMove",
   "advance", "pauseTimer", "skipEx", "stopNow", "resumeFromStop", "endFromStop",
   "askEnd", "cancelEnd", "confirmEndEarly",
   "askSkip", "cancelSkip", "confirmSkipEx", "pickIntent", "answerMicro", "answerRepCheck", "answerTight",
   "pickClean", "pickWobbly", "skipFormCheck", "pickMood", "reflectWell",
   "reflectNext", "quizPick", "exitSession", "toggleMoveReview",
+  // her ask to step up (round 16): stores an ask, changes no step, pays nothing
+  "toggleStepAsk", "sendStepAsk",
   "openDetail", "openDetailCur", "openDetailAt", "watchVideo", "closeDetail", "resumeFromDetail",
   // hiding the move panel and opening 👀 "what to watch for": views of her own
   // screen that store nothing. "I need to start over" (askRestart and its
@@ -117,6 +121,9 @@ export const GATE_REASON = {
   pickAthlete:    "switch to a different athlete",
   addAthlete:     "add a new athlete to this device",
   setLadderRung:  "change where she is on the independence ladder",
+  setStationStep: "change her station steps",
+  approveStepUp:  "answer her step-up ask",
+  declineStepUp:  "answer her step-up ask",
   saveTrackerWeek: "record her personal-best numbers",
   formCheckPass:  "record a form verdict",
   formCheckFail:  "record a form verdict",

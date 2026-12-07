@@ -147,7 +147,7 @@ export function sessionEffort(s) {
    "did she try": how often she trained on a day she felt bad, and what the
    spot-checks say. Pain stops are surfaced, never averaged. */
 export function effortSummary(sessions) {
-  const rows = (sessions || []).filter(s => s && s.sessionType !== "spa" && !s.practice);
+  const rows = (sessions || []).filter(s => s && s.sessionType !== "spa" && s.sessionType !== "morning" && !s.practice);
   const scored = rows.map(s => ({ s, e: sessionEffort(s) }));
   const counted = scored.filter(x => x.e.counted);
   const avg = counted.length ? Math.round(counted.reduce((a, x) => a + x.e.score, 0) / counted.length) : null;

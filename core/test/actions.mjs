@@ -406,22 +406,29 @@ const snapshot = () => JSON.stringify({
   gate: store.loadGate(), ladder: store.loadLadderRungs(),
   tracker: store.loadTracker(), journey: store.loadJourney(),
   verdicts: store.formVerdicts(),
-  sessions: store.loadSessions().length, profile: store.activeProfileId()
+  sessions: store.loadSessions().length, profile: store.activeProfileId(),
+  steps: store.loadStationSteps()
 });
 /* Arguments that would really change something, so "nothing happened" means the
    guard stopped it rather than the argument being inert. */
 const ARG = {
   setVoiceStyle: "fun", setVoiceSpeed: "normal", bumpRest: "exerciseRestSeconds|5|3|120",
   setLadderRung: "Box Jump|3", formCheckPass: "Dead Bug", formCheckFail: "Dead Bug",
+  setStationStep: "front|3", approveStepUp: "front", declineStepUp: "front",
   pickEngagement: "yes", restorePrize: "some-id", removePrizePoolItem: "0",
   pickAthlete: "someone-else", renameAthlete: "Hacked", nav: "grownup",
   rPickLight: "green", restoreBackup: null
 };
 const gatedNames = main.actionNames().filter(n => !gate.UNGATED_ACTIONS.includes(n));
 ok(gatedNames.length > 20, "there are " + gatedNames.length + " gated actions to check");
+// Round 16: the step actions are on the list — a grown-up's call, never hers.
+["setStationStep", "approveStepUp", "declineStepUp"].forEach(n =>
+  ok(gatedNames.includes(n), n + " is gated"));
 gatedNames.forEach(name => {
   gate.lockGate();
   resetGateState();
+  // An open ask, so Approve / Not yet would really change something.
+  store.askStepUp(["front"]);
   main.state.readiness = { answers: {}, zoneSev: {}, grownupOk: false, light: "red", overridden: false };
   const before = snapshot();
   main.actions[name](ARG[name]);
@@ -429,6 +436,49 @@ gatedNames.forEach(name => {
   ok(main.state.gateAsk !== null, `and ${name} asks for a grown-up`);
 });
 resetGateState();
+
+/* --- ROUND 16: STATION STEPS — she asks, a grown-up answers --------------
+   Her picks and her ask need nobody; setting a step, Approve and Not yet ask
+   for the PIN, and nothing moves a step on its own. Tapped the real way. */
+{
+  localStorage.clear(); store.migrate();
+  gate.lockGate(); resetGateState();
+  main.state.stepAsk = { picked: [], sent: false };
+  fireEvent("click", clickTarget("toggleStepAsk", "front"));
+  fireEvent("click", clickTarget("toggleStepAsk", "hip"));
+  fireEvent("click", clickTarget("toggleStepAsk", "hip"));
+  ok(main.state.gateAsk === null && main.state.stepAsk.picked.join() === "front",
+     "picking moves to step up asks nobody, and a second tap un-picks");
+  fireEvent("click", clickTarget("sendStepAsk"));
+  ok(main.state.gateAsk === null && main.state.stepAsk.sent === true, "sending the ask asks nobody");
+  const sent = store.loadStationSteps();
+  ok(sent.asks.front && !sent.asks.hip && store.stationStep("front") === 1,
+     "the ask is stored and the step has not moved");
+  fireEvent("click", clickTarget("toggleStepAsk", "hip"));
+  ok(main.state.stepAsk.picked.join() === "front", "a sent ask cannot be changed from her screen");
+
+  fireEvent("click", clickTarget("approveStepUp", "front"));
+  ok(main.state.gateAsk === "approveStepUp" && store.stationStep("front") === 1,
+     "Approve asks for a grown-up first and changes nothing until one answers");
+  main.actions.answerGate(TEST_PIN);
+  ok(store.stationStep("front") === 2 && !store.loadStationSteps().asks.front,
+     "the grown-up's Approve moves the movement one step up and clears the ask");
+  resetGateState();
+
+  store.askStepUp(["front"]);
+  main.actions.declineStepUp("front");
+  ok(store.stationStep("front") === 2 && !store.loadStationSteps().asks.front,
+     "Not yet clears the ask and leaves the step where it was");
+  main.actions.setStationStep("hip|4");
+  ok(store.stationStep("hip") === 4, "a grown-up sets a step directly");
+  main.actions.setStationStep("hip|9");
+  ok(store.stationStep("hip") === 5, "and a step never goes past 5");
+  store.setStationStep("back", 5);
+  store.askStepUp(["back"]);
+  ok(!store.loadStationSteps().asks.back, "a movement at step 5 cannot be asked for");
+  gate.lockGate(); resetGateState();
+  localStorage.clear(); store.migrate();
+}
 
 /* --- HER OWN SCREEN IS HERS: hiding the panel and opening 👀 ------------
    Both are views of her own session and change nothing that is stored, but

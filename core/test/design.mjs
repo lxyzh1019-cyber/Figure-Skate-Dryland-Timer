@@ -15,7 +15,7 @@
    here meets the floor outright, and a new exception has to be a named,
    approved design exception in DESIGN_TAP below. */
 import fs from "node:fs";
-import { engine, store, data, tvm, gvm, gscreen, rvm, rscreen, pvm, pscreen, svm, sscreen, tscreen, overlays, runSession } from "./harness.mjs";
+import { engine, store, data, util, tvm, gvm, gscreen, rvm, rscreen, pvm, pscreen, svm, sscreen, tscreen, overlays, runSession } from "./harness.mjs";
 const shell = await import(new URL("../screens/shell.js", import.meta.url).href);
 
 let passed = 0;
@@ -229,7 +229,7 @@ const STATES = {
   formcheck:    [snaps.formcheck || snaps.reps, { phase: "formcheck", pendingCleanCheck: true, cleanCheckMove: (snaps.reps.currentEx || {}).name || "" }, {}],
   repcheck:     [snaps.repcheck || snaps.reps, { phase: "repcheck", repsCounted: 3, repsTarget: 8 }, {}],
   // The recovery "Still tight?" card (Oct 2026) — see tightPrompt in core/engine.js.
-  tightcheck:   [snaps.timed, { phase: "tightcheck", tightMove: "Calves — foam roller", tightArea: { n: 15, label: "Calf" } }, {}],
+  tightcheck:   [snaps.timed, { phase: "tightcheck", tightMove: "Foam Roll Calves", tightArea: { n: 15, label: "Calf" } }, {}],
   detail:       [snaps.watch || snaps.timed, { running: true, paused: true },
                  { detailOverlay: true, detailEx: { ...((snaps.watch || snaps.timed).currentEx || {}),
                    cue: "Long and tall.", parentWatch: "Hips sag.", fix: "Squeeze the glutes.", transfer: "A stronger streamline." } }]
@@ -423,13 +423,38 @@ const FINISH = {
                       quizFeedback: "Nailed it!", quizFeedbackColor: "var(--mint-ink)", quizWhy: "Because." },
   explore:          { ...finishVm, completionKey: "explore", completionState: "explore", explore: true, completionNote: "",
                       showCompletionExtras: false, showReflection: false, showRoundsLine: false,
-                      notFull: [], roundShortNotes: [], allInFull: false, xpLine: "" }
+                      notFull: [], roundShortNotes: [], allInFull: false, xpLine: "" },
+  /* Round 16: the step-up window (picks open, and sent), and the stretch's own
+     finish with "Keep going" into the training. */
+  "step ask":       { ...finishVm, completionKey: "complete", completionState: "complete", completionNote: "",
+                      notFull: [], roundShortNotes: [], allInFull: true, moveReviewOpen: false,
+                      stepAsk: { sent: false, anyPicked: true, moves: [
+                        { key: "front", label: "Front", name: "Dead Bug Hold with a Ball Squeeze", step: 1, asked: false, picked: true },
+                        { key: "hip", label: "Hip", name: "Glute Bridge Hold", step: 2, asked: false, picked: false }] } },
+  "step ask sent":  { ...finishVm, completionKey: "complete", completionState: "complete", completionNote: "",
+                      notFull: [], roundShortNotes: [], allInFull: true, moveReviewOpen: false,
+                      stepAsk: { sent: true, anyPicked: false, moves: [
+                        { key: "front", label: "Front", name: "Dead Bug Hold with a Ball Squeeze", step: 1, asked: true, picked: true }] } },
+  stretch:          { ...finishVm, completionKey: "stretch", completionState: "complete", completionNote: "",
+                      notFull: [], roundShortNotes: [], allInFull: true, moveReviewOpen: false, showRoundsLine: false,
+                      chainNext: true }
 };
 const at = (html, marker) => html.indexOf(marker);
+ok(/data-action="toggleStepAsk"/.test(sscreen.sessionScreen(FINISH["step ask"]))
+   && /data-action="sendStepAsk"/.test(sscreen.sessionScreen(FINISH["step ask"])),
+   "the step-up window draws its chips and its Send button");
+ok(/data-action="goChainNext"/.test(sscreen.sessionScreen(FINISH.stretch)), "the stretch's finish offers Keep going");
 for (const [st, vm] of Object.entries(FINISH)) {
   const html = sscreen.sessionScreen(vm);
   clean("finish " + st, html, { kid: true });
-  const back = tags(html).find(t => t.tag === "button" && t.action === "exitSession");
+  /* Round 16: on the stretch's finish (vm.chainNext) the main action is
+     "Keep going" into the training, and Back to Today steps down to neutral. */
+  const back = tags(html).find(t => t.tag === "button" && t.action === (vm.chainNext ? "goChainNext" : "exitSession"));
+  if (vm.chainNext) {
+    const home = tags(html).find(t => t.tag === "button" && t.action === "exitSession");
+    ok(home && /background:var\(--btn-neutral-bg/.test(home.style) && pxOf(home.style, "min-height") >= KID_TAP_MIN,
+       "finish " + st + ": Back to Today is still there, on the neutral slot");
+  }
   ok(back && pxOf(back.style, "min-height") >= DONE_TAP_MIN && pxOf(back.style, "font-size") === 22 && /font-weight:900/.test(back.style)
      && /background:var\(--btn-primary-bg,var\(--action-bg\)\)/.test(back.style) && /color:var\(--btn-primary-text,var\(--action-text\)\)/.test(back.style),
      "finish " + st + ": the last button is 64px, 22px weight 900, on the main-colour (btn-primary) slots");
@@ -529,6 +554,19 @@ const today = Object.keys(data.DAYS).find(k => !data.DAYS[k].spa);
 const tv = tvm.buildTodayVM({ selectedDay: today, expanded: {}, isWide: true });
 const wideHtml = tscreen.todayWide(tv);
 clean("today", wideHtml, { kid: true });
+/* Round 16: TODAY's own card carries the three parts (Stretch · Warm-up · Main
+   set) and the stretch rules, at every layout. */
+{
+  const tk = util.edmontonDayKey();
+  for (const [lay, wide] of [["wide", true], ["narrow", false]]) {
+    const v = tvm.buildTodayVM({ selectedDay: tk, expanded: {}, isWide: wide });
+    const h = wide ? tscreen.todayWide(v) : tscreen.todayNarrow(v);
+    if (data.DAYS[tk].spa) continue;
+    ok(/data-today-parts="1"/.test(h) && (h.match(/data-part="/g) || []).length === 3,
+       "today " + lay + ": the card lists the three parts");
+    clean("today parts " + lay, h, { kid: true });
+  }
+}
 for (const [name, html] of [["wide", wideHtml], ["narrow", tscreen.todayNarrow({ ...tvm.buildTodayVM({ selectedDay: today, expanded: {}, isWide: false }) })]]) {
   const map = section(html, 'id="journey-map-card"');
   ok(map.length > 0, "journey map " + name + ": found on Today");
@@ -543,6 +581,11 @@ for (const [name, html] of [["wide", wideHtml], ["narrow", tscreen.todayNarrow({
 
 /* ---- 3b. TODAY (PR 4): Card A day card, order, phone fold, sizes ------- */
 {
+  /* The sessions run above train on the plan's own days; when the real date
+     is one of those days its card reads "Completed", not the active card this
+     section draws. Their records step aside for this section and come back. */
+  const keptSessions = localStorage.getItem(store.LS_SESSIONS);
+  localStorage.removeItem(store.LS_SESSIONS);
   const todayKey = tvm.buildTodayVM({ expanded: {}, isWide: true }).todayKey;
   const day = data.DAYS[todayKey] && !data.DAYS[todayKey].spa ? todayKey : today;
   const T = (layout, extra = {}) => {
@@ -612,6 +655,7 @@ for (const [name, html] of [["wide", wideHtml], ["narrow", tscreen.todayNarrow({
     ok(/background:rgba\(255,255,255,0\.55\);border-radius:9px;overflow:hidden;">\s*<div style="width:[\d.]+%;height:100%;background:var\(--xp-bar,var\(--sun\)\);/.test(map2),
        label + ": the journey XP bar is on the points-bar (xp-bar) slot on a white 55% track");
   }
+  if (keptSessions != null) localStorage.setItem(store.LS_SESSIONS, keptSessions);
 }
 
 /* ---- 4. BODY CHECK (PR 3): every step, both layouts, no allowance ------ */
@@ -742,6 +786,35 @@ progressChecks("with data");
 ok(tags(drawP("roomy").html).filter(t => t.tag === "button" && t.action === "redeemPrize").every(t => pxOf(t.style, "min-height") >= KID_TAP_MIN),
    "progress with data: Redeem is a 56px button");
 
+/* Round 16: the Station steps card, with an ask waiting, at the grown-up floor. */
+{
+  store.askStepUp(["front"]);
+  for (const wide of [true, false]) {
+    const html = gscreen.grownupScreen({ ...gvm.buildGrownupVM({ gsScope: "week", grownupTab: "coaching", isWide: wide }), grownupUnlocked: true });
+    ok(/Station steps/.test(html) && /data-action="approveStepUp"/.test(html) && /data-action="declineStepUp"/.test(html)
+       && /data-action="setStationStep"/.test(html), "the Coaching tab has the Station steps card with Approve / Not yet");
+    clean("grownup station steps " + (wide ? "wide" : "narrow"), html, { kid: false });
+  }
+  store.answerStepUp("front", false);
+}
+
+/* Round 16, decision 1A: the Independence Ladder rates the main set's seven
+   stations as the plan names them, not the old plan's moves — and the form
+   check's "key move" boost finds the move of each station again. */
+{
+  const vm = gvm.buildGrownupVM({ gsScope: "week", grownupTab: "coaching", isWide: true });
+  const rows = vm.coaching.ladderRows.map(r => r.name);
+  ok(rows.join(", ") === "Power, Front, Side, Twist, Hip, Back, Physio", "the Ladder lists the main set's 7 stations: " + rows.join(", "));
+  const mainMoves = store.allPlanMoves().filter(([b]) => b === "main").map(([, ex]) => ex);
+  const ladderOf = (ex) => data.TOP7_OF[ex.name] || (data.TOP7.includes(ex.stationLabel) ? ex.stationLabel : "");
+  const orphan = mainMoves.filter(ex => !ladderOf(ex)).map(ex => ex.name);
+  ok(orphan.length === 0, "every main-set move belongs to a Ladder row" + (orphan.length ? " (" + orphan.join(", ") + ")" : ""));
+  ok(rows.every(r => mainMoves.some(ex => ladderOf(ex) === r)), "and every Ladder row has a move in the week");
+  const boosted = vm.formCheck.queue.filter(c => /one of the 7 key stations/.test(c.why));
+  ok(boosted.length > 0 && boosted.every(c => ladderOf(mainMoves.find(ex => ex.name === c.name) || {})),
+     "the form check pushes a key station's move first (" + boosted.map(c => c.name).join(", ") + ")");
+}
+
 /* ---- 5. THE GROWN-UP ZONE, every tab (PR 6; tap floor 48) --------------- */
 const GU_TABS = ["overview", "analytics", "formcheck", "coaching", "library", "settings"];
 const drawG = (tab, extra = {}) => gscreen.grownupScreen({ ...gvm.buildGrownupVM({ gsScope: "week", grownupTab: tab, isWide: true, ...extra }), grownupUnlocked: true });
@@ -779,9 +852,11 @@ guScan("with data");
 {
   /* A3: the library, one fold per block, the first open, every move kept. */
   const vm = gvm.buildGrownupVM({ gsScope: "week", grownupTab: "library", isWide: true });
+  /* Round 16: days list stations by key, so the week's moves are every step
+     and round variant of the plan, the recovery lists and the morning stretch
+     (store.allPlanMoves — the same reading the library is built from). */
   const flat = new Set();
-  Object.values(data.DAYS).forEach(day => Object.values(day.blocks || {}).flat().concat(day.prepMenu || [], day.recovery || [])
-    .forEach(ex => { if (ex && ex.name) flat.add(ex.name); }));
+  store.allPlanMoves().forEach(([, ex]) => { if (ex && ex.name) flat.add(ex.name); });
   const html = drawG("library");
   const folds = (html.match(/<details data-lib-block="[^"]*"( open)?>/g) || []);
   ok(vm.libraryGroups.length > 1 && folds.length === vm.libraryGroups.length,
@@ -789,9 +864,9 @@ guScan("with data");
   ok(/ open>$/.test(folds[0]) && folds.slice(1).every(f => !/ open>$/.test(f)), "grownup library: the first fold is open, the rest closed");
   ok(vm.libraryGroups.reduce((n, g) => n + g.count, 0) === flat.size && vm.libraryList.length === flat.size
      && (html.match(/▶ Watch the move</g) || []).length === flat.size,
-     "grownup library: every move is kept — " + flat.size + " moves, the old flat count");
+     "grownup library: every move is kept — " + flat.size + " moves, the plan's flat count");
   ok(vm.libraryGroups.every(g => g.label === (data.BLOCK_LABEL[g.block] || g.block)), "grownup library: each fold is named by BLOCK_LABEL");
-  const order = [...data.BLOCK_ORDER, "prep", "recovery"];
+  const order = [...data.BLOCK_ORDER, "prep", "recovery", "morning"];   // round 16: the morning stretch last
   ok(vm.libraryGroups.every((g, i, a) => i === 0 || order.indexOf(a[i - 1].block) < order.indexOf(g.block)),
      "grownup library: folds in the order a day runs its blocks");
   ok(/<summary style="min-height:48px;[^"]*font-size:15px;/.test(html), "grownup library: each fold's summary is 48px, 15px");

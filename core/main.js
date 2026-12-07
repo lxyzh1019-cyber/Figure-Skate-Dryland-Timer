@@ -10,6 +10,7 @@ import { migrate, settings, updateSettings, saveReadiness, addXp, patchSession, 
 import { edmontonDayKey, escapeHtml, kidButton } from "./util.js";
 import { APP_NAME, ATHLETE_DEFAULT, COPY } from "./sport.js";
 import { DAYS } from "./data.js";
+import { heldLightToday } from "./engine.js";
 import { restoreFromCloud, publishJourney, publishReadiness } from "./sync.js";
 import { downloadBackup, restoreBackupFile } from "./backup.js";
 import { buildTodayVM, journeyPathScrollIntoView } from "./vm/today.js";
@@ -32,6 +33,7 @@ import { requireGrownup, answerPin, choosePin, allowPinChoice, clearPinChoice,
          GATE_REASON, GATE_UNLOCK_MS, setBootstrapState, bootstrapState, gateNeedsOfflineSetup } from "./gate.js";
 import { passkeySupported, hasPasskey, enrollPasskey, verifyPasskey, forgetPasskey } from "./passkey.js";
 import { loadSessions, loadDayProgress } from "./store.js";
+import { setStationStep as storeSetStationStep, askStepUp, answerStepUp } from "./store.js";
 import { loadGate, saveGate, loadLadderRungs, saveLadderRungs, loadTracker, saveTracker, getCurrentTrackerWeek, setEngagementPick, switchProfile, addProfile, renameProfile, activeProfileId, LS_SESSIONS, recordFormVerdict, repairPrizeWallet, redeemedPrizesForReview, restorePrize } from "./store.js";
 
 export const state = {
@@ -61,6 +63,9 @@ export const state = {
   detailOverlay: false,
   detailEx: null,
   moveReviewOpen: false,        // the finish screen's "See every move" list
+  stepAsk: { picked: [], sent: false },   // the finish screen's "ready to step up?" picks (not saved until sent)
+  pendingParts: null,           // which training parts the next GO runs (null = all that is left)
+  chain: false,                 // "All together": the stretch's finish screen offers "Keep going"
   blocksOpen: false,            // phone Today: the day card's blocks, folded until she opens them (not saved)
   weather: null,                // { icon, temp, caption } once fetched
   appVersion: "",               // the service-worker cache this device runs, e.g. "splash-v35"
@@ -445,8 +450,41 @@ Object.assign(RAW, {
     updateSettings({ safetyVoiceOn: settings.safetyVoiceOn === false });
     render();
   },
+  /* ---- the three parts of today (round 16, R4) ----
+     The stretch has no Body Check. The Body Check comes before the first
+     TRAINING part, and its light holds for the day: a second part starts on
+     it without asking again (heldLightToday — null after a pain stop, so the
+     check runs again then, as before). */
+  startMorning() {
+    state.startNote = ""; state.redoPartials = false; state.readiness = null;
+    state.detailOverlay = false; state.detailEx = null;
+    launchSession({ dayKey: edmontonDayKey(), mode: "morning" });
+  },
+  goPart(arg) {
+    const parts = arg === "warmup" || arg === "main" ? [arg] : null;
+    state.chain = false;
+    startTraining(parts);
+  },
+  /* "All together": the stretch first if it is still open, then — from the
+     stretch's finish screen, "Keep going" — the training that is left. */
+  goChain() {
+    const vm = buildTodayVM({ ...state, selectedDay: edmontonDayKey() });
+    const parts = vm.dayView && vm.dayView.parts;
+    const stretchOpen = parts && !parts.items[0].done;
+    if (stretchOpen) { state.chain = true; dispatch("startMorning"); return; }
+    state.chain = false;
+    startTraining(null);
+  },
+  goChainNext() {
+    state.chain = false;
+    engine.exitSession();
+    state.inSession = false; state.pendingSession = null;
+    state.nav = "today"; state.selectedDay = edmontonDayKey();
+    startTraining(null);
+  },
   goSession(arg) {
     const dayKey = arg || state.selectedDay || edmontonDayKey();
+    state.pendingParts = null;
     /* NO-DEBT (D13): only today's card trains. Any other day opens to look at. */
     // (A bout begun before midnight and still fresh may still be finished.)
     if (dayKey !== edmontonDayKey() && !loadDayProgress(dayKey)) {
@@ -597,7 +635,7 @@ Object.assign(RAW, {
     publishReadiness();
     startPendingSession({ light: r.light || "green", dayKey: r.dayKey,
                           suggestedLight: suggested, readiness: check,
-                          redoPartials: !!state.redoPartials });
+                          redoPartials: !!state.redoPartials, parts: state.pendingParts });
   },
   rResultSecondary(arg) {
     if (arg === "retry") dispatch("rRetryCheck");
@@ -619,6 +657,21 @@ Object.assign(RAW, {
   toggleWatch() { state.watchOpen = !state.watchOpen; render(); },
   // "See every move" on the finish screen — the per-move review, collapsed by default.
   toggleMoveReview() { state.moveReviewOpen = !state.moveReviewOpen; render(); },
+  /* "Which moves are you ready to step up?" — her picks, then her ask. The ask
+     changes no step: a grown-up answers it in the Station steps card. */
+  toggleStepAsk(arg) {
+    const a = state.stepAsk || (state.stepAsk = { picked: [], sent: false });
+    if (a.sent || !arg) return;
+    a.picked = a.picked.includes(arg) ? a.picked.filter(k => k !== arg) : a.picked.concat(arg);
+    render();
+  },
+  sendStepAsk() {
+    const a = state.stepAsk || (state.stepAsk = { picked: [], sent: false });
+    if (a.sent || !a.picked.length) return;
+    askStepUp(a.picked);
+    a.sent = true;
+    render();
+  },
   toggleRail() { state.railOpen = state.railOpen === false; render(); },
   askRestart() { engine.sess.confirmRestart = true; render(); },
   cancelRestart() { engine.sess.confirmRestart = false; render(); },
@@ -932,6 +985,16 @@ Object.assign(RAW, {
     saveGate(g);
     render();
   },
+  /* Station steps (round 16) — the grown-up's call, all three behind the PIN
+     (none is in UNGATED_ACTIONS). The app never moves a step by itself. */
+  setStationStep(arg) {
+    const [key, lvl] = String(arg || "").split("|");
+    if (!key) return;
+    storeSetStationStep(key, Number(lvl));
+    render();
+  },
+  approveStepUp(arg) { if (arg) answerStepUp(arg, true); render(); },
+  declineStepUp(arg) { if (arg) answerStepUp(arg, false); render(); },
   setLadderRung(arg) {
     const [name, lvl] = arg.split("|");
     const rungs = loadLadderRungs();
@@ -1041,6 +1104,7 @@ function launchSession(pending) {
   state.pendingSession = pending;
   // Every session's finish screen opens with "See every move" folded.
   state.moveReviewOpen = false;
+  state.stepAsk = { picked: [], sent: false };
   state.inSession = true;
   render();
   /* Kept, because "start over" has to WAIT for this run to unwind before it
@@ -1053,6 +1117,24 @@ function launchSession(pending) {
   state.startNote = pending.mode === "explore"
     ? "There are no moves to look at for that day."
     : "Every block of " + ((day && day.title) || "that day") + " is already done for today's light — nothing left to finish. Tap Explore to look at the moves.";
+  render();
+}
+
+/* Start today's training — one part or all that is left. A light already
+   held today skips the Body Check; otherwise the check runs first and hands
+   `state.pendingParts` on with its light. */
+function startTraining(parts) {
+  const dayKey = edmontonDayKey();
+  state.startNote = ""; state.redoPartials = false;
+  state.pendingParts = parts;
+  state.selectedDay = dayKey;
+  const held = heldLightToday(dayKey);
+  if (held) {
+    state.readiness = null;
+    launchSession({ dayKey, light: held, suggestedLight: held, readiness: null, parts });
+    return;
+  }
+  state.readiness = newReadinessFlow(dayKey);
   render();
 }
 

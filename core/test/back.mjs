@@ -20,6 +20,7 @@
    Every check is collected rather than thrown, so one run gives the full count
    of what is wrong, case by case. */
 import { engine, data, store, outcome, svm, runSession } from "./harness.mjs";
+import { exAtRound } from "../plan.js";
 
 const failures = [];
 let passed = 0;
@@ -182,21 +183,39 @@ function pickEnd() {
     if (mi < 0 || mi === cs.length - 1 || c.rounds !== 1 || c.exercises.length < 2) continue;
     const [X, Y] = c.exercises.slice(-2);
     // Y may be two-sided: it only has to be on the move list as done.
-    if (plain(X) && Y && !Y.leadInSeconds && [X, Y].every(unique)) return { day: k, X, Y };
+    if (plain(X) && Y && !Y.leadInSeconds && [X, Y].every(unique)) return { day: k, X, Y, light: LIGHT, afterRound: false };
+  }
+  /* Round 16: the main set is the day's last block on every light, so there
+     is no block after a one-round main. The same walk is made over the end of
+     main ROUND 1 of a green day instead — the round still has to wait for the
+     rows before it closes, and round 2 is the "next" the walk reaches. X and Y
+     are taken from the stations that run unchanged in round 1. */
+  for (const k of Object.keys(data.DAYS)) {
+    if (data.DAYS[k].spa) continue;
+    const cs = engine.assembleCircuits(k, "green", { gated: false });
+    const names = cs.flatMap(x => x.exercises).map(e => e.name);
+    const unique = (e) => names.filter(n => n === e.name).length === 1;
+    const c = cs.find(x => x.block === "main");
+    if (!c || c.rounds < 2) continue;
+    const inR1 = c.exercises.map(e => exAtRound(e, 1)).filter(Boolean);
+    if (inR1.length < 2) continue;
+    const [X, Y] = inR1.slice(-2);
+    if (plain(X) && Y && !Y.leadInSeconds && [X, Y].every(unique)) return { day: k, X, Y, light: "green", afterRound: true };
   }
   return null;
 }
 await guarded("f", async () => {
   const E = pickEnd();
-  check(!!E, "setup: a plan whose one-round main ends on a plain move and one with no lead-in, with a block after it");
+  check(!!E, "setup: a plan whose one-round main ends on a plain move and one with no lead-in, with a block after it (or, round 16, a main round 1 that does)");
   if (!E) return;
   const RESTS = ["rest", "roundRest", "sectionRest"];
   const seen = { stage: 0, walkedY: false, snap: null, shortBefore: null };
   const shorts = () => store.loadEvents().filter(e => e.type === "round_short").length;
-  const s = await runSession({ dayKey: E.day, light: LIGHT, gateUnlocked: true }, {
+  const s = await runSession({ dayKey: E.day, light: E.light, gateUnlocked: true }, {
     onTick: (ms, sess) => {
       if (answerChecks(sess)) return;
       if (seen.shortBefore === null) seen.shortBefore = shorts();
+      if (seen.stage === 5) { if (E.afterRound && sess.running) engine.endEarly(); return; }
       if (seen.stage === 0 && working(sess, E.X)) { engine.skipCurrentExercise(); seen.stage = 1; return; }
       if (seen.stage === 1 && on(sess, E.Y) && RESTS.includes(sess.phase) && engine.canGoBack()) { engine.goBackExercise(); seen.stage = 2; return; }
       if (seen.stage === 2 && movingOn(sess, E.Y)) { engine.goBackExercise(); seen.stage = 3; return; }
@@ -204,7 +223,8 @@ await guarded("f", async () => {
       if (seen.stage === 4) {
         if (movingOn(sess, E.Y)) seen.walkedY = true;
         const c = sess.circuits[sess.ci];
-        if (c && c.block !== "main" && (sess.phase === "work" || sess.phase === "reps")) {
+        const next = E.afterRound ? (c && c.block === "main" && sess.round === 2) : (c && c.block !== "main");
+        if (next && (sess.phase === "work" || sess.phase === "reps")) {
           seen.snap = JSON.parse(JSON.stringify(progress0(E.day)));
           seen.shortAfter = shorts();
           seen.stage = 5;
@@ -219,8 +239,13 @@ await guarded("f", async () => {
   check(!seen.walkedY, "Y is not walked again after the redo");
   check(seen.shortAfter === seen.shortBefore, "no round_short is logged for the round (" + seen.shortBefore + " → " + seen.shortAfter + ")");
   const snap = seen.snap || {};
-  check((snap.done || []).includes("main"), "main is recorded done on the day's progress record ("
-    + JSON.stringify(snap.done || []) + ", rounds " + snap.mainRoundsCompleted + ")");
+  if (E.afterRound) {
+    check(Number(snap.mainRoundsCompleted) === 1, "round 1 is recorded on the day's progress record (rounds "
+      + snap.mainRoundsCompleted + ")");
+  } else {
+    check((snap.done || []).includes("main"), "main is recorded done on the day's progress record ("
+      + JSON.stringify(snap.done || []) + ", rounds " + snap.mainRoundsCompleted + ")");
+  }
   check(s.roundsCompleted === 1, "the round counts once (" + s.roundsCompleted + ")");
 });
 

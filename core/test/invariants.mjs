@@ -182,10 +182,13 @@ same(store.currentStreakOf(store.loadSessions()), 0,
    4. A RESUME MAY NOT RAISE THE LIGHT OR GROW THE PLAN
    ============================================================ */
 
+/* Round 16: red is the warm-up and ONE main round and nothing after it, so a
+   red day with its main round done is finished — there is nothing to resume.
+   It stops part-way through that round instead: one main move done. */
 const redRun = await runSession({ dayKey: "tuesday", light: "red", gateUnlocked: true }, {
   onTick: (ms, sess) => {
     if (sess.phase === "formcheck") { engine.pickClean(); return; }
-    if (sess.roundsCompleted >= 1 && sess.running) engine.endEarly();
+    if (sess.ledger.some(l => l.block === "main" && l.status === "done") && sess.running) engine.endEarly();
   }
 });
 same(redRun.light, "red", "a red day runs red");
@@ -359,7 +362,12 @@ ok(/CACHE_PREFIX/.test(swSrc) && /k\.startsWith\(CACHE_PREFIX\)/.test(swSrc),
 
   const card = tvm.buildTodayVM({ selectedDay: dayKey, expanded: {}, isWide: true }).dayView;
   const owed = engine.planResume(dayKey, "green").circuits.length;
-  ok(/Finish remaining/.test(card.ctaLabel || "") === (owed > 0),
+  // Round 16: today's card offers its training as parts (warm-up, main set),
+  // each with its own Start; the old single button stays for a day without.
+  const offers = card.parts
+    ? card.parts.items.some(i => i.key !== "stretch" && !i.done && !i.closed && i.action)
+    : /Finish remaining/.test(card.ctaLabel || "");
+  ok(offers === (owed > 0),
     "the button offers to finish exactly when the engine has something to run");
 
   /* And the numbers on the same card agree with each other. The header counted
@@ -668,6 +676,98 @@ ok(/CACHE_PREFIX/.test(swSrc) && /k\.startsWith\(CACHE_PREFIX\)/.test(swSrc),
     "Coach's Quiz ids are unique, so the XP ledger can key on them");
   ok(data.SESSION_QUIZ.length >= 12,
     "the Coach's Quiz is big enough not to come round again within a fortnight");
+
+  /* ROUND 16 P10: EVERY MOVE OF THE WEEK CAN BE COACHED AND ASKED. The plan
+     gives every new move a cue, a watch-for, a fix and a transfer — the Quiz
+     Deck and the coach tip read them. The first build wrote them for the
+     warm-up and the main set only, so the stretch and the Sunday moves came
+     with a cue and nothing else. Asked of every move the week can run. */
+  {
+    const bare = store.movePool().filter(m => !m.cue || !m.watch || !m.fix || !m.transfer);
+    same(bare.length, 0, "P10: every move of the week has a cue, watch-for, fix and transfer" +
+      (bare.length ? " (missing: " + bare.map(m => m.name).join(", ") + ")" : ""));
+    // The grown-up Library card reads the move's own fields, not the kid
+    // wording the quiz prefers, so the plan's fields are asked of the move too.
+    const seenLib = {}, bareLib = [];
+    store.allPlanMoves().forEach(([, ex]) => {
+      if (seenLib[ex.name]) return; seenLib[ex.name] = true;
+      const miss = ["cue", "parentWatch", "redFlag", "transfer"].filter(k => !ex[k]);
+      if (miss.length) bareLib.push(ex.name + " (" + miss.join(", ") + ")");
+    });
+    same(bareLib.length, 0, "P10: and the Library card shows them for every move" +
+      (bareLib.length ? " (missing: " + bareLib.join("; ") + ")" : ""));
+    // ...and the Quiz Deck reaches them: with the stretch's front-split cue
+    // mastered, its fix card is one she can now be dealt.
+    const split = store.movePool().find(m => m.block === "morning" && /Front Split/.test(m.name));
+    ok(split, "P10: the stretch is in the quiz pool");
+    const qz = store.loadQuiz();
+    qz.qLedger = { [store.quizQuestionKey(split.name, "cue")]: { mastered: true } };
+    const open = store.unlockedBank(store.questionBank(data.MAX_LEVEL), qz);
+    ok(open.some(([t, k]) => t.name === split.name && k === "fix"),
+      "P10: a mastered stretch cue unlocks that move's fix question");
+  }
+
+  /* ROUND 16: THE QUIZ ASKS ABOUT THE WEEK SHE TRAINS. The Quiz Deck reads the
+     week's moves, but the Coach's Quiz on the finish screen, the training
+     principles and the rank stories are written by hand, and after the new
+     week they still asked about moves she no longer does. An old move is a
+     name the move dictionary knows that the week does not run; a name that is
+     only part of a week move ("Dead Bug" in "Dead Bug Single-Arm Reach") is
+     not one. */
+  {
+    const week = store.movePool().map(m => m.name);
+    const known = [...Object.keys(data.KID_COACHING || {}), ...Object.keys(data.EXERCISE_HOWTO || {})];
+    // Each old name and its stem ("Box Jump" of "Box Jump → Stick", "Pull-Up"
+    // of "Pull-Up (heavy)"), any letter case, so "Box jumps" is caught too.
+    const low = (t) => String(t).toLowerCase();
+    const weekLow = week.map(low);
+    const old = [...new Set(known.filter(n => !week.includes(n))
+      .flatMap(n => [n, n.split(/ →| \(| \+| w\//)[0]]).map(low))].filter(n => n.length > 4);
+    const oldIn = (text) => { const t = low(text);
+      return old.filter(n => t.includes(n) && !weekLow.some(w => w.includes(n) && t.includes(w))); };
+    // What she reads: the question, its answers and the line under it. The id
+    // is a ledger key she never sees, kept so her mastered marks carry over.
+    const seen = (q) => [q.q, q.why, ...(q.opts || []).map(o => o.t)].join(" ");
+    const texts = [
+      ...data.SESSION_QUIZ.map(q => ["Coach's Quiz " + q.id, seen(q)]),
+      ...data.TRAINING_QS.map(q => ["principle " + q.id, seen(q)]),
+      ...store.rankPool(data.MAX_LEVEL).map(r => ["rank " + r.rank, r.skill + " " + r.fact])
+    ];
+    const stale = texts.map(([where, t]) => [where, oldIn(t)]).filter(([, hit]) => hit.length);
+    same(stale.length, 0, "no quiz question names a move the week no longer runs" +
+      (stale.length ? " (" + stale.map(([w, h]) => w + ": " + h.join(", ")).join("; ") + ")" : ""));
+    /* Decision 4A: the grown-up's standing rules are rules of this week — no
+       old move, and no gate or block the week no longer has (the valgus and
+       jump-fatigue gates, the coordination block, weekday rope, the spin block). */
+    /* Rev 8: the week's moves took the names of the plan file (2026-12-07).
+       No quiz line, rank story or standing rule may use a retired week name
+       ("Turn Jumps", "Nordic Lower") — unless that text is part of a week
+       name she still runs ("Airplane" in "Airplane (Single-Leg Hip Hinge)"). */
+    const RETIRED_R8 = ["Side Shuffle", "Side Bound and Stick", "Side Lunge", "90/90", "Drop Landing from 20 cm",
+      "Drop Landing and Bounce", "Dead Bug Ball Squeeze Hold", "Side Plank on the Knees", "Short Copenhagen Plank",
+      "Prone Hold", "Prone Y Raise", "Prone Streamline Hold", "Slow Single-Leg Calf Raise", "Nordic Lower",
+      "Turn Jumps", "Turn Jump", "Band Shoulder Turn-Out", "Band Shoulder Turn-In", "Band Toe Walk to the Side",
+      "Hand Wall Walk", "Drawing an 8", "Left Leg Front", "Right Leg Front", "Ankle Stretch: Sit on the Feet",
+      "Kneeling Lat Stretch on a Bench", "Upper-Back Extension over a Foam Roller", "— foam roller",
+      "Touch-up — massage gun", "Toe Towel Pull", "Hip-Flexor Hold"].map(low);
+    // A whole-word match: "turn jumps" inside "Half-Turn Jumps" is the new name, not the old one.
+    const esc = (n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const retiredIn = (text) => { const t = low(text);
+      return RETIRED_R8.filter(n => new RegExp("(?<![\\w-])" + esc(n.trim())).test(t)); };
+    // The day cards too: title, subtitle, focus (PR board) line, safety and mantra.
+    const dayTexts = Object.entries(data.DAYS).map(([k, d]) => ["day " + k,
+      [d.title, d.subtitle, d.prSentinel, d.safety, d.mantra].filter(Boolean).join(" ")]);
+    const retired = [...texts, ...dayTexts, ...data.STANDING_RULES.map(r => ["standing rule", r])]
+      .map(([where, t]) => [where, retiredIn(t)]).filter(([, hit]) => hit.length);
+    same(retired.length, 0, "Rev 8: no quiz line, rank story, day card or rule uses a retired week name" +
+      (retired.length ? " (" + retired.map(([w, h]) => w + ": " + h.join(", ")).join("; ") + ")" : ""));
+    const oldWeek = store.movePool().map(m => m.name).filter(n => retiredIn(n).length);
+    same(oldWeek.length, 0, "Rev 8: the week runs no retired name" + (oldWeek.length ? " (" + oldWeek.join(", ") + ")" : ""));
+    const staleRules = data.STANDING_RULES.map(r => [r, oldIn(r).concat(
+      (String(r).match(/\bgates?\b|coordination|jump rope|spin block/ig) || []).map(low))]).filter(([, hit]) => hit.length);
+    same(staleRules.length, 0, "every standing rule is a rule of this week" +
+      (staleRules.length ? " (" + staleRules.map(([r, h]) => "“" + r.slice(0, 40) + "…”: " + h.join(", ")).join("; ") + ")" : ""));
+  }
 
   // The principles must actually REACH her. Left to the draw they were four
   // entries in a bank of eighty-nine, so the thing the app most wants her to

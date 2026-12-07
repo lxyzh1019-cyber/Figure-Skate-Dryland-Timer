@@ -258,8 +258,31 @@ function dayPane(vm, wide) {
       <div style="font-size:13px;font-weight:700;">Come back on this day to see the plan.</div>
     </div>` : "";
 
+  /* Stretch · Warm-up · Main set (round 16, R4): a tick when done, a small
+     Start for each, and the big button below runs them all together. */
+  const parts = dv.parts ? `
+    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;" data-today-parts="1">
+      ${dv.parts.items.map(p => `
+      <div style="display:flex;align-items:center;gap:10px;background:var(--hero-chip,rgba(255,255,255,0.18));border-radius:var(--radius-md);padding:8px 12px;min-height:48px;" data-part="${p.key}">
+        <span aria-hidden="true" style="font-size:20px;flex-shrink:0;">${p.icon}</span>
+        <span style="flex:1;min-width:0;">
+          <span style="display:block;font-weight:900;font-size:${wide ? 16 : 15}px;">${p.label}</span>
+          <span style="display:block;font-size:13px;font-weight:700;">${p.closed ? p.closedNote : p.mins ? "about " + p.mins + " min" : ""}</span>
+        </span>
+        ${p.done ? `<span style="font-size:14px;font-weight:900;white-space:nowrap;" aria-label="${p.label} done">✓ Done</span>`
+          : p.closed || !p.action ? ""
+          : `<button type="button" data-action="${p.action}" data-arg="${p.arg}" style="${kidButton("neutral")}padding:0 16px;flex-shrink:0;">Start</button>`}
+      </div>`).join("")}
+      ${dv.stretchRules && dv.stretchRules.length && !dv.parts.items[0].done ? `
+      <details style="font-size:13px;font-weight:700;">
+        <summary style="cursor:pointer;font-weight:900;min-height:32px;display:flex;align-items:center;">Stretch rules</summary>
+        <ul style="margin:6px 0 0 18px;padding:0;line-height:1.45;">${dv.stretchRules.map(r => `<li>${r}</li>`).join("")}</ul>
+      </details>` : ""}
+    </div>` : "";
+
   const footer = `
   <div style="padding:${wide ? "0 26px 24px" : "14px 20px 20px"};position:relative;z-index:2;">
+    ${parts}
     ${dv.showCta ? `
       <button type="button" data-action="${dv.ctaAction}" data-arg="${vm.selectedKey}" style="${dv.ctaButtonStyle}width:100%;">
         <span style="font-size:22px;">${dv.ctaIcon}</span> ${dv.ctaLabel}

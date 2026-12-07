@@ -307,6 +307,14 @@ const COMPLETION = {
     noteStyle: "color:var(--aqua-ink);background:var(--aqua-wash);",
     note: "You started the recovery menu and stopped partway. What you did is saved. Finishing the whole menu is what keeps your streak safe on a sore day — it's short and gentle, and it's worth coming back for. ❄️"
   },
+  /* The morning stretch (round 16): not training, no streak, its own 90 XP
+     once a day. */
+  stretch: {
+    bg: "var(--aqua-wash)", ink: "var(--aqua-ink)", pose: "breath", poseH: 200,
+    title: "Stretch done! 🧘", mantra: false,
+    noteStyle: "color:var(--aqua-ink);background:var(--aqua-wash);",
+    note: "Easy and slow is how it works. The stretch is its own part — your warm-up and main set are still today's training."
+  },
   "safety-stop": {
     bg: "var(--stop-wash)", ink: "var(--stop-ink)", pose: "seeyou", poseH: 170,
     title: "You stopped. That was the right call.", mantra: false,
@@ -344,6 +352,32 @@ const COMPLETION = {
    only when she opens the fold (state.moveReviewOpen, remembered across
    re-renders, toggled by the ungated `toggleMoveReview`). */
 const KID_SHORT_LINE = "A few moves came in short — next time hold them all the way. 💪";
+
+/* "Which moves are you ready to step up?" — her ask, a grown-up's decision
+   (round 16). She taps none, one or more, then "Send to a grown-up". Sending
+   needs no PIN and pays no XP; it changes no step. */
+function stepAskCard(ask) {
+  if (!ask) return "";
+  const chip = m => {
+    const on = m.asked || m.picked;
+    const style = `display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:var(--tap-min);padding:8px 14px;border-radius:var(--radius-lg);border:2px solid ${on ? "var(--aqua)" : "var(--hairline)"};background:${on ? "var(--aqua-wash)" : "var(--surface)"};text-align:left;cursor:${m.asked || ask.sent ? "default" : "pointer"};`;
+    const tail = m.asked ? "Asked ✓" : m.picked ? "Picked ✓" : `Step ${m.step} → ${m.step + 1}`;
+    return `<button type="button"${m.asked || ask.sent ? " disabled" : ` data-action="toggleStepAsk" data-arg="${escapeHtml(m.key)}"`} aria-pressed="${on ? "true" : "false"}" data-step-ask="${escapeHtml(m.key)}" style="${style}">
+      <span style="font-size:13px;font-weight:900;color:var(--ink-soft);text-transform:uppercase;letter-spacing:var(--ls-label);">${escapeHtml(m.label)}</span>
+      <span style="font-size:14px;font-weight:800;color:var(--ink);">${escapeHtml(m.name)}</span>
+      <span style="font-size:13px;font-weight:800;color:var(--aqua-ink);">${tail}</span>
+    </button>`;
+  };
+  return `
+    <div style="display:flex;flex-direction:column;gap:10px;background:var(--surface);border-radius:var(--radius-lg);padding:16px 20px;box-shadow:var(--shadow-soft);max-width:600px;width:100%;box-sizing:border-box;text-align:left;" data-finish-step-ask="1">
+      <div style="font-family:var(--font-display);font-weight:600;font-size:18px;color:var(--ink);">Which moves are you ready to step up? 🪜</div>
+      <div style="font-size:13px;font-weight:800;color:var(--ink-soft);line-height:1.4;">Pick any you think you are ready for. A grown-up checks and decides.</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">${ask.moves.map(chip).join("")}</div>
+      ${ask.sent
+        ? `<div role="status" style="font-size:14px;font-weight:900;color:var(--mint-ink);">Sent to a grown-up ✓</div>`
+        : `<button type="button" data-action="sendStepAsk"${ask.anyPicked ? "" : " disabled"} style="align-self:flex-start;${kidButton(ask.anyPicked ? "primary" : "neutral")}padding:0 20px;${ask.anyPicked ? "" : "opacity:.55;"}">Send to a grown-up</button>`}
+    </div>`;
+}
 
 function completeScreen(vm) {
   const c = COMPLETION[vm.completionKey] || COMPLETION[vm.completionState] || COMPLETION.none;
@@ -439,6 +473,7 @@ function completeScreen(vm) {
       </div>` : ""}
       <button type="button" data-action="startQuizDeck" style="align-self:flex-start;display:flex;align-items:center;gap:8px;${kidButton("neutral")}padding:0 18px;">🧠 Try the full Quiz Deck (8 moves)</button>
     </div>` : ""}
+${stepAskCard(vm.stepAsk)}
     ${kidLine ? `
     <div style="font-size:14px;font-weight:800;color:var(--ink-soft);max-width:480px;line-height:1.5;" data-finish-kid-line="1">${kidLine}</div>` : ""}
     ${hasReview ? `
@@ -461,7 +496,8 @@ function completeScreen(vm) {
         <button type="button" data-action="goSessionRedo" data-arg="${escapeHtml(vm.redoDayKey)}" style="align-self:flex-start;margin-top:4px;${kidButton("primary")}padding:0 22px;">Redo these</button>
       </div>` : ""}
     </div>` : ""}
-    <button type="button" data-action="exitSession" style="margin-top:14px;display:flex;align-items:center;gap:10px;${kidButton("primary", { big: true })}padding:0 32px;flex-shrink:0;">🏠 ${vm.explore ? "Done looking" : "Back to Today"}</button>
+    ${vm.chainNext ? `<button type="button" data-action="goChainNext" style="margin-top:14px;display:flex;align-items:center;gap:10px;${kidButton("primary", { big: true })}padding:0 32px;flex-shrink:0;">▶️ Keep going</button>` : ""}
+    <button type="button" data-action="exitSession" style="margin-top:${vm.chainNext ? 0 : 14}px;display:flex;align-items:center;gap:10px;${vm.chainNext ? kidButton("neutral", { big: true }) : kidButton("primary", { big: true })}padding:0 32px;flex-shrink:0;">🏠 ${vm.explore ? "Done looking" : "Back to Today"}</button>
   </div>`;
 }
 
@@ -483,6 +519,7 @@ function nameHeadline(vm, wide, tablet) {
       ${badge(vm.blockBadgeVariant, vm.blockLabel)}
       ${vm.roundShort ? `<span style="display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:900;color:var(--ink-soft);background:var(--surface-2);border-radius:var(--radius-pill);padding:4px 11px;">${vm.roundShort}${(vm.roundDots || []).length ? `<span style="display:inline-flex;gap:4px;">${vm.roundDots.map(rd => `<span style="${rd.style}"></span>`).join("")}</span>` : ""}</span>` : ""}
     </div>
+    ${vm.stationLabel ? `<div data-station-label="1" style="font-size:13px;font-weight:900;color:var(--ink-soft);text-transform:uppercase;letter-spacing:var(--ls-label);margin-bottom:-4px;">${vm.stationLabel}</div>` : ""}
     ${vm.canOpenDetail ? `
     <button type="button" data-action="openDetailCur" title="See instructions &amp; video" style="display:flex;align-items:center;justify-content:center;gap:10px;background:none;border:none;padding:2px 6px;margin:0;cursor:pointer;font-family:inherit;min-height:56px;max-width:100%;">
       ${title}
@@ -575,6 +612,7 @@ function centerStack(vm, wide, tablet) {
     <div style="display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;text-align:center;">
       ${vm.overNudge ? `<div style="font-family:var(--font-hand);font-size:17px;font-weight:700;color:var(--sun-ink);line-height:1.2;">Past the planned time — that's okay. Finish clean, then rest 💛</div>` : ""}
       ${vm.notResting && vm.curExDoseSub ? `<div style="font-family:var(--font-hand);font-size:${wide ? 16 : 15}px;color:var(--aqua-ink);font-style:italic;line-height:1.2;">${vm.curExDoseSub}</div>` : ""}
+      ${vm.remindLine ? `<div data-remind-line="1" style="font-size:${wide ? 15 : 14}px;font-weight:900;color:var(--ink-soft);line-height:1.2;">${vm.remindLine}</div>` : ""}
     </div>
   </div>`;
 
@@ -850,6 +888,8 @@ export function updateSessionTick(vm) {
   set("s-timer-text", vm.timerIsReps ? vm.exActualDisplay : vm.timerDisplay);
   set("s-elapsed", vm.elapsedDisplay);
   set("s-elapsed2", vm.elapsedDisplay);
+  const remind = document.querySelector("[data-remind-line]");
+  if (remind) remind.textContent = vm.remindLine || "";
   const sf = document.getElementById("s-sess-fill");
   if (sf) sf.style.width = vm.sessionTimePct + "%";
   const arc = document.getElementById("s-ring-arc");

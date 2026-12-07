@@ -17,11 +17,10 @@ const ok = (cond, msg) => { if (!cond) throw new Error("FAIL: " + msg); passed++
    plan proves every dose parses. What is checked here is what a parse cannot:
    that every move counts to something, sits in a known block, and that the
    blocks the light policy names all exist somewhere in the week. */
-const allMoves = [];
-Object.values(data.DAYS).forEach(day => {
-  Object.values(day.blocks || {}).flat().concat(day.prepMenu || [], day.recovery || [])
-    .forEach(ex => ex && ex.name && allMoves.push(ex));
-});
+/* Round 16: a day lists most stations by key and the move is her step's, so
+   the week is read as every move it can run — each step of each station, each
+   round's move, the Sunday lists and the morning stretch. */
+const allMoves = store.allPlanMoves().map(([, ex]) => ex).filter(ex => ex && ex.name);
 ok(allMoves.length > 60, "the week has its moves (" + allMoves.length + ")");
 const repMoves = allMoves.filter(ex => ex.byReps);
 ok(repMoves.length > 15, "many of them are counted in reps (" + repMoves.length + ")");
@@ -29,7 +28,7 @@ repMoves.forEach(ex => ok(ex.prescription && ex.prescription.totalReps >= 1 && e
   "a rep move counts to something: " + ex.name + " · " + ex.repsDetail));
 allMoves.filter(ex => !ex.byReps && ex.block !== "recovery").forEach(ex => ok(Number.isFinite(ex.work) && ex.work > 0,
   "a timed move has seconds: " + ex.name));
-allMoves.forEach(ex => ok(data.BLOCK_ORDER.includes(ex.block) || ["prep", "recovery"].includes(ex.block),
+allMoves.forEach(ex => ok(data.BLOCK_ORDER.includes(ex.block) || ["prep", "recovery", "morning"].includes(ex.block),
   "a move sits in a known block: " + ex.name + " → " + ex.block));
 /* The blocks a day RUNS are its block keys plus the prep pair and recovery it
    carries; a prep move's own `block` field says "main", and the core keys the
@@ -38,9 +37,10 @@ const blocksUsed = new Set(Object.values(data.DAYS).flatMap(d =>
   Object.keys(d.blocks || {}).concat((d.prepMenu || []).length ? ["prep"] : [], (d.recovery || []).length ? ["recovery"] : [])));
 Object.values(data.LIGHT_SESSION_POLICY).flatMap(p => p.blocks).forEach(b =>
   ok(blocksUsed.has(b), "the light policy names a block the plan actually has: " + b));
-ok(data.LIGHT_SESSION_POLICY.green.blocks.includes(sport.SKILL_BLOCK)
-   && data.LIGHT_SESSION_POLICY.red.blocks.includes(sport.SKILL_BLOCK),
-   "the skill block survives every light");
+// Round 16 (P5): the skill block left the weekday plan; every light runs the
+// warm-up and the main set, and only the main rounds change.
+ok(["green", "yellow", "red"].every(l => data.LIGHT_SESSION_POLICY[l].blocks.join(",") === "warmup,main"),
+   "every training light runs the warm-up and the main set");
 ok(data.BLOCK_META[sport.SKILL_BLOCK] && data.BLOCK_LABEL[sport.SKILL_BLOCK], "the skill block has its label and colour");
 ok(allMoves.filter(ex => ex.transfer).length > 20 && sport.TRANSFER_FIELD === "skateTransfer",
    "moves carry what they build for the ice, read from the plan's own field into the one the core uses");
@@ -53,7 +53,9 @@ ok(JSON.stringify(store.SESSION_XP) === JSON.stringify({ 0: 90, 1: 180, 2: 270, 
 ok(data.levelCost(1) === 500 && data.levelCost(9) === 1000 && data.levelCost(18) === 1500 && data.levelCost(26) === 1900 && data.levelCost(50) === 3100,
    "level costs are the shared curve (500/30, 1000/45, 1500/50)");
 ok(JSON.stringify(data.LIGHT_ROUNDS) === JSON.stringify({ green: 3, yellow: 2, red: 1, recovery: 0 }), "the light sets 3 / 2 / 1 / 0 main rounds");
-ok(sport.FEATURES.landingCheck === true, "this app grades landings (the core's landing suite covers the rule)");
+// Round 16 (R3 A): no jump gate, no gate card and no landing check.
+ok(sport.FEATURES.landingCheck === false && sport.FEATURES.valgusGate === false,
+   "no landing check and no jump gate in this app now (the core's landing suite still covers the rule)");
 
 /* --- the rank ladder only ever grows upward --------------------------------
    The rungs are pinned to the swim app's levels: both moved together, once,
@@ -85,7 +87,13 @@ ok(store.rankPool(1).length === 1 && store.rankPool(data.MAX_LEVEL).length === d
 ok(store.rankPool(26).every(r => r.name.startsWith("Rank: ") && r.skill), "rank topics have their own key space and carry what the rank teaches");
 ok(bank26.filter(([, k]) => k === "story" || k === "fact").length === store.rankPool(26).length * 2, "each unlocked rank is asked two ways");
 const sq = svm.sessionQuizFor("monday");
-ok(sq && sq.opts.some(o => o.ok) && /ice|skat|landing|spin|axis/i.test(sq.q + sq.why), "the Coach's Quiz asks about skating and has a correct answer");
+ok(sq && sq.opts.some(o => o.ok), "the Coach's Quiz deals a question with a correct answer");
+// Asked of the whole quiz, not of the one question Monday happens to draw: the
+// round 16 Nordic Lower question is the same in both apps (hamstrings guard the
+// knees) and names no sport, and it is Monday's draw.
+const skateQs = data.SESSION_QUIZ.filter(q => /ice|skat|landing|spin|axis/i.test(q.q + q.why)).length;
+ok(skateQs * 3 >= data.SESSION_QUIZ.length * 2, "the Coach's Quiz asks about skating (" + skateQs + " of " + data.SESSION_QUIZ.length + ")");
+ok(!data.SESSION_QUIZ.some(q => /\bpool\b|\bswim/i.test(q.q + q.why)), "and never about swimming");
 
 /* --- demo links: one hand-written search per move, nothing appended --------
    The builder used to glue a channel name onto every query, and the name it
@@ -97,10 +105,16 @@ ok(sq && sq.opts.some(o => o.ok) && /ice|skat|landing|spin|axis/i.test(sq.q + sq
 const demoQ = ex => data.videoSearchQuery(ex);
 const listing = list => [...new Set(list.map(ex => ex.name + " -> " + demoQ(ex)))].join(" | ");
 
+/* Round 16: the plan's new moves have no hand-checked phrase yet, so they
+   build the generic fallback search until one is written and checked against
+   live results; every move that HAS a phrase still gets it unmodified. */
+const withHowto = allMoves.filter(ex => (data.EXERCISE_HOWTO[ex.name] || {}).search);
 const noHowto = allMoves.filter(ex => !(data.EXERCISE_HOWTO[ex.name] || {}).search);
-ok(noHowto.length === 0, "every move has a hand-written demo search — missing: " + listing(noHowto));
+ok(withHowto.length > 0, "moves kept from the old plan keep their hand-written demo search");
+noHowto.forEach(ex => ok(/exercise tutorial correct form$/.test(demoQ(ex)),
+  "a new move without a phrase gets the generic search: " + ex.name + " -> " + demoQ(ex)));
 
-const modified = allMoves.filter(ex => demoQ(ex) !== data.EXERCISE_HOWTO[ex.name].search);
+const modified = withHowto.filter(ex => demoQ(ex) !== data.EXERCISE_HOWTO[ex.name].search);
 ok(modified.length === 0, "the builder returns the hand-written phrase unmodified — changed: " + listing(modified));
 
 /* Sport context is a DISAMBIGUATOR, not a decoration, so this is a named list
@@ -108,7 +122,7 @@ ok(modified.length === 0, "the builder returns the hand-written phrase unmodifie
    on YouTube, while a move with a precise standard name ("active straight leg
    raise") ranks best on that name and drifts into journal results if a sport
    word is bolted on. Each of these was verified to need one. */
-const NAMES_THE_SPORT = ["Axis Micro", "Active Split Slide", "Half-Kneeling Hip-Flexor Hold",
+const NAMES_THE_SPORT = ["Axis Micro", "Active Split Slide", "Half-Kneeling Hip Flexor Hold",
   "Scap Pull-Up + Dead Hang", "Spin Board Backspin Hold", "Spin Board Layback Hold",
   "Turn-and-Stick Single-Leg Landing", "Rotational Jump w/ Frozen Landing", "Band Arm-Pull-In"];
 const generic = NAMES_THE_SPORT.filter(n => !/figure skat|off ice|spinner/i.test(demoQ({ name: n })));
@@ -126,26 +140,27 @@ ok(data.videoSearchUrl({ name: "No Such Move" }) === "https://www.youtube.com/re
    + encodeURIComponent("No Such Move exercise tutorial correct form"),
    "an unknown move still builds the generic fallback search");
 
-/* --- circuits: a jump day builds skate-skill + prep, main repeats by light --- */
+/* --- circuits: warm-up then main, main repeats by light (round 16) --- */
 localStorage.clear(); store.migrate(); store.saveGate({ unlocked: true, cleanWeeks: [] });
 const circuits = engine.assembleCircuits("wednesday", "green");
 const blocks = circuits.map(c => c.block);
-ok(blocks.includes("skateskill") && blocks.includes("main"), "power day includes Skate-Skill and Main");
+ok(blocks.join(",") === "warmup,main", "a power day is the warm-up and the main set: " + blocks.join(","));
 ok(circuits.find(c => c.block === "main").rounds === 3, "green light = 3 main rounds");
 ok(engine.assembleCircuits("wednesday", "red").find(c => c.block === "main").rounds === 1, "red light = 1 main round");
-ok(!engine.assembleCircuits("wednesday", "red").some(c => c.block === "finisher"), "a red day drops the finisher, as the policy says");
-ok(engine.assembleCircuits("monday", "green").some(c => c.block === "prep"), "a day with a prepMenu inserts the Prep Pair");
-ok(circuits.find(c => c.block === "main").exercises.some(e => e.gate === "valgus"), "jump day main has a valgus-gated landing move");
+ok(!engine.assembleCircuits("monday", "green").some(c => ["prep", "finisher", "skateskill", "coordination"].includes(c.block)),
+   "no prep pair, finisher, skill or coordination block on any light");
+ok(!circuits.some(c => c.exercises.some(e => e.gate)), "no move carries a gate (R3 A)");
 ok(engine.assembleCircuits("sunday", "recovery").every(c => c.block === "recovery"), "Sunday runs recovery only");
-/* the valgus gate: locked keeps every jump at the box jump */
+/* No gate: a locked gate record changes nothing about the jumps. */
 store.saveGate({ unlocked: false, cleanWeeks: [] });
 const lockedMain = engine.assembleCircuits("saturday", "green").find(c => c.block === "main").exercises.map(e => e.name);
-ok(!lockedMain.some(n => data.VALGUS_PROGRESSIONS.includes(n)) && lockedMain.includes(data.VALGUS_FLOOR),
-   "a locked gate swaps the bounds and rotational jumps for the box jump: " + lockedMain.join(", "));
 store.saveGate({ unlocked: true, cleanWeeks: [] });
+const openMain = engine.assembleCircuits("saturday", "green").find(c => c.block === "main").exercises.map(e => e.name);
+ok(lockedMain.join("|") === openMain.join("|") && lockedMain.includes("Half-Turn Jumps (180°)"),
+   "an old locked gate record swaps nothing: " + lockedMain.join(", "));
 
 /* --- gear moves get setup time --- */
-ok(data.needsSetup({ name: "Spin Board Backspin Hold" }) && data.needsSetup({ name: "Band Pass-Through" }) && data.needsSetup({ name: "Pull-Up (heavy)" }),
+ok(data.needsSetup({ name: "Spin Board Backspin Hold" }) && data.needsSetup({ name: "Band Pass-Through" }) && data.needsSetup({ name: "Pull-Ups" }),
    "a spin board, a band and a bar all need setting up");
 ok(!data.needsSetup({ name: "Dead Bug" }), "a floor move does not");
 
@@ -203,5 +218,129 @@ const pv = pvm.buildProgressVM({ progressScope: "4w", logScope: "week" });
 ok(Array.isArray(pv.rankStory) && pv.rankStory.length === data.LADDER.length, "the rank rail has a card per rung");
 ok(typeof gvm.buildGrownupVM({ gsScope: "week", grownupTab: "overview" }).analytics === "object", "grown-up VM builds");
 ok(util.refTime === engine.refTime, "refTime is single-sourced (engine re-exports util's)");
+
+
+{
+const PULL_S = { name: "Pull-Ups", dose: "3 + 3, 10 s between (best 6)" };
+const CALF_S = { name: "Single-Leg Calf Raise, Slow", dose: "5 each leg · up 3 s, hold 3 s, down" };
+const JUMPS_S = { name: "Half-Turn Jumps (180°)", dose: "20 s, full effort" };
+const PHYSIO_S = { name: "Wall Knee Press (Hip Abduction Hold)", dose: "5 × 10 s each side",
+  rounds: ["Wall Knee Press (Hip Abduction Hold)", "Airplane (Single-Leg Hip Hinge)", "Band Toe Walk Sideways"],
+  doses: ["5 × 10 s each side", "5 × 10 s each leg", "20 steps (10 each way)"] };
+const NORDIC_S = { name: "Nordic Hamstring Lower", dose: "3 slow lowers" };
+const WEEK = {
+  monday:    { warm: ["skips", "ninety", "balance"], main: [PULL_S, "front", "sideplank", "twist", "hip", PHYSIO_S] },
+  tuesday:   { warm: ["side", "lunge", "landings"],  main: [CALF_S, "front", "sideplank", "twist", "hip", "back"] },
+  wednesday: { warm: ["skips", "ninety", "pogo"],    main: [JUMPS_S, PULL_S, "sideplank", "twist", "hip", "back", PHYSIO_S] },
+  thursday:  { warm: ["side", "lunge", "landings"],  main: [NORDIC_S, "front", "sideplank", "twist", "back", PHYSIO_S] },
+  friday:    { warm: ["skips", "ninety", "balance"], main: [CALF_S, "front", "twist", "hip", "back", PHYSIO_S] },
+  saturday:  { warm: ["side", "lunge", "pogo"],      main: [JUMPS_S, PULL_S, "front", "sideplank", "hip", "back", PHYSIO_S] }
+};
+// Sunday: the plan's 31 min with 2 rope rounds; rope runs 3 rounds (Q2), so +6.
+const PLAN_MINS = { monday: 24, tuesday: 21.5, wednesday: 24, thursday: 23.5, friday: 25.5, saturday: 24, sunday: 37 };
+const SUNDAY = ["Rope Intervals", "Foam Roll Calves", "Foam Roll Quads (or Massage Gun)", "Foam Roll Glutes",
+  "Foam Roll Upper Back, Arms Overhead", "Massage Gun Touch-Up", "Foam Roll IT Band (Side of the Thigh)", "Standing Quad Stretch",
+  "Towel Toe Curl, Sitting", "Hip CARs", "Superman Hold", "Active Split Slide", "Half-Kneeling Hip Flexor Hold"];
+const SPORT_STRETCH = "Kneeling Backbend (Camel)";
+
+/* =====================================================================
+   ROUND 16 WEEK CHECK — every day's stations, doses and round variants
+   match the plan file's tables (plan-r16, "Warm-up", "Main set per day",
+   "Per app", "Sunday recovery"), and the minutes check: the app's own
+   estimate is within 2 min of (plan total − 1.5) — the 10 s change makes a
+   green day about 1.5 min shorter than the plan's number (Rev 3).
+   Read at step 1 (no step set), the step every girl starts on.
+   ===================================================================== */
+{
+  localStorage.clear(); store.migrate();
+  const { exAtRound } = await import("../core/plan.js");
+  const WARM_DOSE = { skips: "10 m there and back", side: "10 m each way", ninety: "6 each way",
+    lunge: "4 each side", balance: "15 s each leg", landings: "5, hold 2 s", pogo: "10" };
+  const CORE_DOSE = { front: "40 s", sideplank: "20 s each side", twist: "20 s each side", hip: "40 s", back: "40 s" };
+  ok(data.WARMUP_ROUNDS === 2 && data.STATION_CHANGE === 10, "warm-up runs 2 rounds; the change is 10 s");
+  Object.entries(WEEK).forEach(([day, spec]) => {
+    const cs = engine.assembleCircuits(day, "green");
+    ok(cs.map(c => c.block).join(",") === "warmup,main", day + ": green runs the warm-up and the main set only");
+    const warm = cs.find(c => c.block === "warmup"), main = cs.find(c => c.block === "main");
+    ok(warm.rounds === 2 && warm.exercises.map(e => e.station).join(",") === spec.warm.join(","),
+       day + ": warm-up is " + spec.warm.join(" · ") + " × 2 rounds (" + warm.exercises.map(e => e.station).join(",") + ")");
+    warm.exercises.forEach(e => ok(e.dose === WARM_DOSE[e.station], day + ": " + e.station + " dose " + e.dose));
+    ok(main.rounds === 3 && main.exercises.length === spec.main.length,
+       day + ": main set is " + spec.main.length + " stations × 3 rounds (" + main.exercises.length + "×" + main.rounds + ")");
+    spec.main.forEach((want, i) => {
+      const ex = main.exercises[i];
+      if (typeof want === "string") {
+        ok(ex && ex.station === want && ex.dose === CORE_DOSE[want] && ex.change === 10,
+           day + ": station " + (i + 1) + " is " + want + ", " + CORE_DOSE[want] + ", 10 s change (" + (ex && ex.station) + ")");
+        return;
+      }
+      ok(ex && ex.name === want.name && ex.dose === want.dose, day + ": station " + (i + 1) + " is " + want.name + " · " + want.dose
+         + " (" + (ex && ex.name) + " · " + (ex && ex.dose) + ")");
+      if (want.rounds) want.rounds.forEach((n, r) => {
+        const v = exAtRound(ex, r + 1);
+        ok((v ? v.name : null) === n, day + ": " + want.name + " round " + (r + 1) + " is " + n + " (" + (v && v.name) + ")");
+        if (v && want.doses && want.doses[r]) ok(v.dose === want.doses[r], day + ": round " + (r + 1) + " dose " + v.dose);
+      });
+    });
+    const est = engine.estimateSessionSecs(cs) / 60;
+    ok(Math.abs(est - (PLAN_MINS[day] - 1.5)) <= 2,
+       day + ": the estimate " + est.toFixed(1) + " min is within 2 of the plan's " + PLAN_MINS[day] + " − 1.5");
+  });
+  const sun = engine.assembleCircuits("sunday", "recovery");
+  ok(sun.length === 1 && sun[0].block === "recovery", "Sunday runs recovery only");
+  ok(sun[0].exercises.map(e => e.name).join(" | ") === SUNDAY.join(" | "),
+     "Sunday runs the plan's recovery list in order: " + sun[0].exercises.map(e => e.name).join(" | "));
+  const sunMin = engine.estimateSessionSecs(sun) / 60;
+  ok(Math.abs(sunMin - PLAN_MINS.sunday) <= 2, "Sunday's estimate " + sunMin.toFixed(1) + " min is within 2 of " + PLAN_MINS.sunday);
+  // Decision 5 (your note): Hip CARs, not hip circles — 3 each way, each leg,
+  // the controlled rotation the app ran before round 16, with its how-to and voice name.
+  const cars = sun[0].exercises.find(e => e.name === "Hip CARs");
+  // Rev 8: the tip is the plan file's (2026-12-07): the knee draws the circle, trunk and pelvis still.
+  ok(cars && /trunk and pelvis still/.test(cars.cue) && cars.dose === "3 each way, each leg" && cars.prescription.reps === 3
+     && cars.prescription.sides === 2 && cars.prescription.dirs === 2, "Hip CARs: 3 each way, each leg, trunk and pelvis still");
+  ok(data.EXERCISE_HOWTO["Hip CARs"] && data.PRONUNCIATION_MAP["Hip CARs"] === "Hip Cars",
+     "Hip CARs: its how-to video and its spoken name apply again");
+  // The stretch, Mon–Sat, about 13 min.
+  ok(data.MORNING.length === 9 && data.MORNING.map(e => e.name).includes(SPORT_STRETCH),
+     "the morning stretch is the plan's nine moves, with this app's sport stretch (" + SPORT_STRETCH + ")");
+  const mornMin = engine.estimateSessionSecs([{ name: "Stretch", block: "morning", rounds: 1, exercises: data.MORNING }]) / 60;
+  ok(Math.abs(mornMin - 13) <= 2, "the stretch is about 13 min (" + mornMin.toFixed(1) + ")");
+  localStorage.clear(); store.migrate();
+}
+}
+
+/* ROUND 16, REV 8 (2026-12-07): the week takes the names, tips and doses of the
+   updated plan file (plan-r16-apps_1.md). A tip's "press" reads "push" (the
+   session screen does not use that word); the station's own tip shows on steps 2–5. */
+{
+  const week = new Map(store.allPlanMoves().map(([, ex]) => [ex.name, ex]));
+  const R8_NAMES = ["Lateral Shuffle", "Lateral Bound and Stick", "Lateral Lunge, Hands on a Box in Front", "Lateral Lunge", "Lateral Lunge with 2-s Pause", "90-90 Hip Switch, Hands on the Floor", "90-90 Hip Switch, No Hands", "90-90 Hip Switch, Lean Forward", "90-90 Hip Switch to Stand, No Hands", "Drop Landing from a 20 cm Box", "Drop Landing and Rebound", "Dead Bug Hold with a Ball Squeeze", "Kneeling Side Plank", "Full Side Plank", "Short-Lever Copenhagen Plank, Top Knee on a Bench", "Superman Hold, Arms by the Sides", "Superman Hold, Y Arms", "Superman Hold, Streamline Arms", "Superman Hold, Streamline Arms, Small Kicks", "Single-Leg Calf Raise, Slow", "Nordic Hamstring Lower", "Band Toe Walk Sideways", "Front Split, Left Leg Forward", "Front Split, Right Leg Forward", "Kneeling Lat Stretch", "Foam-Roller Thoracic Extension", "Foam Roll Calves", "Foam Roll Quads (or Massage Gun)", "Foam Roll Glutes", "Foam Roll Upper Back, Arms Overhead", "Massage Gun Touch-Up", "90-90 Hip Switch, Lift the Back Knee", "Single-Leg Pallof Press in Landing Position", "Standing Spiral, Reaching with a Bottle", "Half-Turn Jumps (180°)", "Wall Knee Press (Hip Abduction Hold)", "Airplane (Single-Leg Hip Hinge)", "Kneeling Backbend (Camel)", "Foam Roll IT Band (Side of the Thigh)", "Towel Toe Curl, Sitting", "Superman Hold", "Half-Kneeling Hip Flexor Hold"];
+  R8_NAMES.forEach(n => ok(week.has(n), "Rev 8: the week runs " + n));
+  const R8_TIPS = {"A-March": "Knee to hip height, foot lands under the hip", "90-90 Hip Switch, Hands on the Floor": "Sit with both knees bent 90°, one leg in front and one to the side; drop both knees to the other side; tall chest", "Lateral Lunge, Hands on a Box in Front": "Box or chair in front for balance; sit back into one side, the other leg straight; heel down, knee over the 2nd toe", "Single-Leg Balance, Eyes Open": "Lift the arch, three points of the foot down", "Drop Landing from a 20 cm Box": "Step off (do not jump), land on both feet quietly, hold 2 s", "Dead Bug Hold with a Ball Squeeze": "On the back, hips and knees at 90°, arms straight up; push both hands into a ball resting on the knees; paper under the low back; stop when the ball drops", "Kneeling Side Plank": "On the forearm, elbow under the shoulder, knees bent; lift the hips into a straight line; water bottle on the top hip; stop when it falls", "Half-Kneeling Pallof Press": "Band at chest height to the side; the knee nearest the band is down; push the hands straight out from the chest and hold; hands stay on the tape line; then face the other way", "Glute Bridge Hold": "On the back, feet hip-width; mini band above the knees stays tight; hips up in a straight line", "Superman Hold, Arms by the Sides": "Bottles in the hands; small ball between the ankles must not drop", "Pull-Ups": "Overhand grip from a dead hang; chin over the bar, no swing.", "Single-Leg Calf Raise, Slow": "On the edge of a step, one hand on the wall, backpack on; heel below the step, up 3 s, hold 3 s at the top, down.", "Nordic Hamstring Lower": "Kneel, a parent holds the ankles; lower slowly, catch with the hands.", "Band Toe Walk Sideways": "Band just above the ankles; toes forward; one hand on the kitchen counter.", "Warm Up: March or Jumping Jacks": "Get warm before stretching.", "Front Split, Left Leg Forward": "Yoga blocks under the hips; stay at 6–7 out of 10.", "Front Split, Right Leg Forward": "Yoga blocks under the hips; stay at 6–7 out of 10.", "Middle Split": "Legs straight out to the sides, toes up, hips square; yoga blocks under the hips; stay at 6–7 out of 10.", "Frog Stretch": "Face down, knees wide, shins parallel, ankles in line with the knees; knees on the tape line; rock the hips back.", "Kneeling Lat Stretch": "Hands on a bench holding a bottle; chest sinks down.", "Doorway Chest Stretch": "Forearm on the door frame, elbow at shoulder height on the tape mark; step through gently.", "Foam-Roller Thoracic Extension": "Roller across the upper back just below the shoulder blades, hands behind the head; lean back over it; hips stay down.", "Foam Roll Calves": "Slow, pause on tight spots.", "Foam Roll Quads (or Massage Gun)": "Hip to knee, slow.", "Foam Roll Glutes": "Sit on it, ankle on the knee, lean to that side.", "Foam Roll Upper Back, Arms Overhead": "Never the low back or neck.", "Massage Gun Touch-Up": "A parent holds it, lowest speed, big muscles only.", "Standing Quad Stretch": "Knees together, stand tall.", "Half-Turn Jumps (180°)": "Two-foot take-off and landing, arms pull in for the turn; stop at the first loud or caving landing.", "Wall Knee Press (Hip Abduction Hold)": "Stand side-on to the wall on the outside leg; the leg next to the wall is bent, foot lifted behind; push that knee out into the wall; stand tall.", "Airplane (Single-Leg Hip Hinge)": "Stand on one leg, hinge forward until the trunk is level, arms out, thumbs up; hips stay square.", "Kneeling Backbend (Camel)": "Kneel, hands on the lower back; push the hips forward, lift the chest, head goes back last (layback and spiral line).", "Foam Roll IT Band (Side of the Thigh)": "Or the massage gun; stay on muscle, not bone.", "Towel Toe Curl, Sitting": "Heel stays down; pull the towel with the toes.", "Hip CARs": "Hand on the wall, standing leg stays down; lift the other knee to hip height, open it out, take it behind, bring it back; trunk and pelvis still.", "Superman Hold": "Lift the chest, long not crunched.", "Half-Kneeling Hip Flexor Hold": "Tuck the tail under, stand tall."};
+  Object.entries(R8_TIPS).forEach(([n, tip]) => ok(week.get(n) && week.get(n).cue === tip, "Rev 8: " + n + " — tip from the plan file: " + (week.get(n) || {}).cue));
+  const R8_DOSES = {"Band Toe Walk Sideways": "20 steps (10 each way)", "Towel Toe Curl, Sitting": "3 × 20 s each foot", "Hip CARs": "3 each way, each leg"};
+  Object.entries(R8_DOSES).forEach(([n, d]) => ok(week.get(n) && week.get(n).dose === d, "Rev 8: " + n + " — " + d));
+  const S = data.STEPS;
+  ok(S.side.label === "Lateral moves" && S.ninety.label === "90-90 hip switch" && S.lunge.label === "Lateral lunge"
+     && S.balance.label === "Single-leg balance" && S.landings.label === "Drop landing", "Rev 8: station labels from the plan file");
+  ok(Object.values(S).every(d => d.levels.slice(1).every(l => !l.cue)), "Rev 8: only step 1 carries a day-table tip");
+  // Your answer 2: toes forward, not on tiptoe.
+  const toe = week.get("Band Toe Walk Sideways");
+  ok(toe && /toes forward/.test(toe.cue) && !/on the toes/.test(toe.cue), "Rev 8: band toe walk — toes forward: " + (toe || {}).cue);
+  // Needs-a-look row 3: the calf raise is on a step, so Tue and Fri list a step.
+  ok(/edge of a step/.test(week.get("Single-Leg Calf Raise, Slow").cue), "Rev 8: calf raise on the edge of a step");
+  ok(["tuesday", "friday"].every(d => data.DAYS[d].equipment.includes("Step")), "Rev 8: Tue and Fri gear lists a step");
+  ok(!["monday", "wednesday", "thursday", "saturday"].some(d => data.DAYS[d].equipment.includes("Step")), "Rev 8: only the calf days list a step");
+  // Needs-a-look rows 1, 5, 7.
+  const tc = week.get("Towel Toe Curl, Sitting");
+  ok(tc && tc.cue === "Heel stays down; pull the towel with the toes." && tc.dose === "3 × 20 s each foot"
+     && tc.parentWatch === "The heel lifts, or the toes cramp" && tc.redFlag === "Heel down; smaller pulls"
+     && tc.transfer === "Strong toes and arches in the boot", "Rev 8: towel toe curl, its own watch-for, fix and transfer");
+  ok(S.twist.levels[4].name === "Single-Leg Pallof Press in Landing Position", "Rev 8: Twist step 5 on a single leg");
+  ok(/^Two-foot take-off and landing/.test(week.get("Half-Turn Jumps (180°)").cue), "Rev 8: half turn, two feet");
+  ok(/never a passive over-split/.test(week.get("Active Split Slide").cue), "Rev 8: split slide tip from the plan file");
+  ok(data.EXERCISE_HOWTO["Superman Hold"] && data.EXERCISE_HOWTO["Half-Kneeling Hip Flexor Hold"], "Rev 8: renamed Sunday holds keep their how-to");
+  ok(data.PRONUNCIATION_MAP["IT Band"] === "I T Band", "Rev 8: the voice spells IT Band");
+}
 
 console.log(`✓ smoke tests passed (${passed} assertions)`);
