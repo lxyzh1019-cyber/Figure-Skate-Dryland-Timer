@@ -190,6 +190,41 @@ const hasSend = html => /data-action="sendWeeklyReport"/.test(html);
   main.actions.sendWeeklyReport();
   ok(main.state.gateAsk === null && opened.length === 2 && opened[1] === opened[0], "her send opens the same mailto, no PIN");
   ok(Object.keys(store.settings.reportSent || {}).includes(util.reportWeek(util.todayISODate()).from), "and marks the week sent");
+
+  /* ---- ROUND 16 PR 3: THE FORCE-LINE CHECK (Grown-up › Form check) --------
+     The card is on the Form check tab, above the claims; it names the move,
+     the filming tip and the move's Freeze-on tip, and holds the clip panels.
+     A clip opened through the iPad's own sheet (one file input) lands in its
+     panel; Share hands that clip to the iPad's share sheet (Save Video puts it
+     in Photos), or a download link where the browser cannot share files. */
+  const V = await import(base + "video.js");
+  const fc = gvm.buildGrownupVM({ grownupTab: "formcheck", gsScope: "week", isWide: true });
+  ok(fc.forceLine && fc.forceLine.moves.length === 7 && fc.forceLine.moves[0].on, "the Form check VM has the force-line card, first move chosen");
+  const fHtml = gscreen.grownupScreen({ ...fc, grownupUnlocked: true });
+  ok(/Force-line check/.test(fHtml) && fHtml.indexOf("Force-line check") < fHtml.indexOf("What she claims vs what you saw"),
+     "the card sits at the top of the Form check tab");
+  ok(fHtml.includes(V.FILM_TIP) && /Freeze on:<\/b> the deepest point of the landing\./.test(fHtml), "with the filming tip and the move's Freeze-on tip");
+  ok(/data-action="videoMove"/.test(fHtml) && /data-fl-host="a"/.test(fHtml) && /data-fl-host="b"/.test(fHtml) && /data-fl-host="cmp"/.test(fHtml),
+     "a move picker, two clip panels and the compare table");
+  ok(/How to read it/.test(fHtml) && /Not a medical measure/.test(fHtml), "and How to read it");
+  ok(/Clips use 0 GB of 2 GB\./.test(fHtml), "and the storage line");
+  const file = new File(["clip"], "IMG_0042.MOV", { type: "video/quicktime" });
+  gate.unlockByPasskey();
+  main.actions.openClip({ panel: "a", file });
+  ok(V.flState.panels.a.file === file && V.flState.panels.a.saved === false, "Record or choose clip: the clip lands in panel A, not saved yet");
+  const shared = [], downloads = [];
+  V.shareSeam.canShare = d => !!(d && d.files && d.files.length);
+  V.shareSeam.share = d => { shared.push(d); return Promise.resolve(); };
+  V.shareSeam.download = f => { downloads.push(f); };
+  await main.actions.shareClip("a");
+  ok(shared.length === 1 && shared[0].files.length === 1 && shared[0].files[0].name === "IMG_0042.MOV" && downloads.length === 0,
+     "Share hands the clip itself to the iPad's share sheet");
+  V.shareSeam.canShare = () => false;
+  await main.actions.shareClip("a");
+  ok(shared.length === 1 && downloads.length === 1 && downloads[0].name === "IMG_0042.MOV", "where files cannot be shared, a download link instead");
+  await main.actions.shareClip("b");
+  ok(shared.length === 1 && downloads.length === 1, "an empty panel shares nothing");
+  gate.lockGate();
 }
 
 console.log("✓ interaction passed (" + passed + " assertions)");

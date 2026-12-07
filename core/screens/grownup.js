@@ -252,10 +252,60 @@ function overviewTab(vm) {
   </div>`;
 }
 
+/* FORM CHECK › FORCE-LINE CHECK (round 16 PR 3). The move, the filming and
+   Freeze-on tips, two clip panels (kept by core/video.js and put back into
+   the data-fl-host elements after each redraw), the compare table, the saved
+   clips and how to read it. The reading is shown only. */
+function forceLineCard(vm) {
+  const fl = vm.forceLine;
+  if (!fl) return "";
+  const chip = (m) => `<button type="button" data-action="videoMove" data-arg="${esc(m.key)}" aria-pressed="${m.on}" style="${kidButton(m.on ? "primary" : "neutral", { minH: 48, px: 15, picked: m.on })}padding:0 14px;">${esc(m.label)}</button>`;
+  const small = (action, arg, label) => `<button type="button" data-action="${action}" data-arg="${esc(arg)}" style="${kidButton("neutral", { minH: 48, px: 15 })}padding:0 12px;">${label}</button>`;
+  const rows = fl.list.length ? fl.list.map(c => `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1.5px solid var(--hairline);">
+        <div style="min-width:0;"><div style="font-weight:900;font-size:15px;color:var(--ink);">${esc(c.name)}</div>
+          <div style="font-size:13px;font-weight:700;color:var(--ink-soft);">${esc(c.when)} · ${esc(c.size)}${c.hasPoints ? " · frame and points saved" : ""}</div></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          ${small("pickClip", "a:" + c.id, "Open in A")}${small("pickClip", "b:" + c.id, "Open in B")}
+          <button type="button" data-action="deleteClip" data-arg="${esc(c.id)}" style="${kidButton(c.armed ? "stop" : "neutral", { minH: 48, px: 15 })}padding:0 12px;">${c.armed ? "Tap again to delete" : "Delete"}</button>
+        </div>
+      </div>`).join("")
+    : `<div style="font-size:14px;font-weight:700;color:var(--ink-soft);padding-top:6px;">No clips of this move saved yet.</div>`;
+  return card(`
+    <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+      <span style="font-family:var(--font-display);font-weight:600;font-size:20px;color:var(--ink);">🎥 Force-line check</span>
+      <span style="font-size:13px;font-weight:800;color:var(--ink-soft);">Compare her with herself only</span>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">${fl.moves.map(chip).join("")}</div>
+    ${fl.stepLine ? `<div style="font-size:14px;font-weight:800;color:var(--ink-soft);margin-top:8px;">${esc(fl.stepLine)}</div>` : ""}
+    <div style="background:var(--surface-2);border-radius:14px;padding:12px 16px;margin-top:12px;font-size:15px;font-weight:700;color:var(--ink);line-height:1.5;display:flex;flex-direction:column;gap:4px;">
+      <span>${esc(fl.filmTip)}</span>
+      <span><b>Freeze on:</b> ${esc(fl.freeze)}.</span>
+    </div>
+    <div data-fl-host="status" style="margin-top:8px;min-height:1em;"></div>
+    <div style="${vm.grid2}margin-top:12px;">
+      <div data-fl-host="a" style="min-width:0;"></div>
+      <div data-fl-host="b" style="min-width:0;"></div>
+    </div>
+    <div style="margin-top:16px;">${secTitle("Compare")}<div data-fl-host="cmp" style="margin-top:6px;"></div></div>
+    <div style="margin-top:16px;">
+      ${secTitle(fl.showAll ? "All her saved clips, biggest first" : "Saved clips of this move")}
+      <div style="margin-top:6px;">${rows}</div>
+      <div style="font-size:13px;font-weight:800;color:var(--ink-soft);margin-top:8px;">${esc(fl.usageLine)}</div>
+      ${fl.persistNote ? `<div style="font-size:13px;font-weight:800;color:var(--coral-ink);margin-top:4px;">${esc(fl.persistNote)}</div>` : ""}
+    </div>
+    <div style="margin-top:16px;">${secTitle("How to read it")}
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px 24px;margin-top:8px;font-size:14px;font-weight:700;color:var(--ink);line-height:1.5;">
+        ${fl.howTo.map(h => `<p style="margin:0;"><b>${esc(h.head)}</b> ${esc(h.text)}</p>`).join("")}
+      </div>
+    </div>`);
+}
+
 function formCheckTab(vm) {
   const f = vm.formCheck;
   return `
   <div style="display:flex;flex-direction:column;gap:14px;">
+    ${forceLineCard(vm)}
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
       <span style="font-family:var(--font-display);font-weight:600;font-size:20px;color:var(--ink);">Form check</span>
       <div style="display:flex;align-items:center;gap:8px;">

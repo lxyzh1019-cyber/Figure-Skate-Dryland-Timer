@@ -26,6 +26,7 @@ import { passkeySupported, hasPasskey } from "../passkey.js";
 import { settings, loadSessions, loadEvents, loadQuiz, loadGate, GATE_WEEKS_REQUIRED, GATE_MOVE, GATE_LANDINGS_PER_WEEK, gateWeeksInARow, weekKeyFor, loadLadderRungs, loadTracker, getCurrentTrackerWeek, activeEngagement, activePrizePool, profileList, activeProfileId, quizBankStatus, quizPaidToday, quizXpToday, QXP_DAILY_CAP, QXP_TODAY, lastWalletTrim, loadJourney, levelFromXp,
          monthKeyOf, formVerdicts, latestFormVerdicts, loadReadinessLog } from "../store.js";
 import { morningPays, loadSplitCheck } from "../store.js";
+import { flState, forceMoves, currentMove, FILM_TIP, HOW_TO_READ, usageLine, sizeLabel, dateLabel } from "../video.js";
 import { dayRecords, workoutDate, mergeLedgerRows } from "../outcome.js";
 import { estimateSessionSecs } from "../engine.js";
 import { edmontonWeekISODates, edmontonDayKey, edmontonISO, todayISODate, exercisePhotoUrl, PICKED_RING, reportWeek } from "../util.js";
@@ -1152,6 +1153,22 @@ export function buildGrownupVM(state) {
         email: settings.parentEmail || "", emailNote: state.parentEmailNote || "", emailNoteOk: !!state.parentEmailNoteOk };
     })() : null,
     formCheck,
+    /* Form check › Force-line check (round 16 PR 3): the move chips, the tips,
+       the saved clips of the move (or every clip, biggest first, when a limit
+       was hit) and the storage line. The clip panels themselves are kept by
+       core/video.js and put into their hosts after the redraw. */
+    forceLine: gu === "formcheck" ? (() => {
+      const cur = currentMove();
+      return {
+        moves: forceMoves().map(m => ({ key: m.key, label: m.label, on: m.key === cur.key })),
+        stepLine: cur.stepName ? "Step " + cur.step + ": " + cur.stepName : "",
+        freeze: cur.freeze, filmTip: FILM_TIP, howTo: HOW_TO_READ,
+        showAll: !!flState.showAll,
+        list: flState.list.map(c => ({ id: c.id, name: c.name, when: dateLabel(c.iso), size: sizeLabel(c.size),
+          hasPoints: !!c.hasPoints, armed: flState.deleteArm === c.id })),
+        usageLine: usageLine(flState.usage), persistNote: flState.persistNote || ""
+      };
+    })() : null,
     standingRules: STANDING_RULES,
     libraryList, libraryGroups,
     /* Analytics › This week: the Progress week table, same rows (R4 PR 6). */

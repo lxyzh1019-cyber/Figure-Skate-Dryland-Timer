@@ -47,6 +47,15 @@ const APP = self.SW_APP || {};
 const CACHE_PREFIX = APP.cachePrefix || "dryland-";
 const CACHE_VERSION = CACHE_PREFIX + (APP.version || "v0");
 
+/* THE POSE MODEL'S OWN CACHE (round 16 PR 3). The force-line check's model and
+   wasm (core/vendor/mediapipe/, about 25 MB) are not in the shell: a girl who
+   never opens the Grown-up Zone's video check never downloads them. The first
+   time a grown-up uses it they are kept here, under a name that follows the
+   MODEL's version, not the app's — so a release does not throw 25 MB away and
+   fetch it again. A new model version gets a new name and the old one goes. */
+const POSE_CACHE = CACHE_PREFIX + "pose-1.3.0";
+const POSE_PATH = "/core/vendor/mediapipe/";
+
 /* Everything needed to boot and run a whole workout with no network. Listed
    rather than discovered: a service worker cannot read a directory, and a
    silent miss here is a file that only fails offline — the one condition
@@ -83,7 +92,9 @@ const CORE_SHELL = [
   "./core/vm/session.js",
   "./core/vm/readiness.js",
   "./core/vm/progress.js",
-  "./core/vm/grownup.js"
+  "./core/vm/grownup.js",
+  "./core/video.js",
+  "./core/pose-worker.js"
 ];
 const SHELL = CORE_SHELL.concat(Array.isArray(APP.shell) ? APP.shell : []);
 
@@ -111,9 +122,10 @@ self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
     // Ours, and older than this one. A key belonging to another project on the
-    // same origin is none of this worker's business.
+    // same origin is none of this worker's business. The pose model's cache
+    // stays (see POSE_CACHE): it follows the model's version, not the app's.
     await Promise.all(keys.map(k =>
-      (k.startsWith(CACHE_PREFIX) && k !== CACHE_VERSION) ? caches.delete(k) : null));
+      (k.startsWith(CACHE_PREFIX) && k !== CACHE_VERSION && k !== POSE_CACHE) ? caches.delete(k) : null));
     await self.clients.claim();
   })());
 });
@@ -138,7 +150,7 @@ self.addEventListener("fetch", (event) => {
          responses: an opaque one has an unknown status and could poison the
          cache with an error page. */
       if (res && res.ok && res.type === "basic") {
-        const cache = await caches.open(CACHE_VERSION);
+        const cache = await caches.open(url.pathname.includes(POSE_PATH) ? POSE_CACHE : CACHE_VERSION);
         cache.put(req, res.clone());
       }
       return res;
