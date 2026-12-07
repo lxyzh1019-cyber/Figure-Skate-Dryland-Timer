@@ -352,7 +352,7 @@ export function compareHtml(A, B, nameA, nameB) {
   const td = "padding:10px 8px;border-bottom:1.5px solid var(--hairline);font-size:15px;font-weight:800;color:var(--ink);";
   const n = "text-align:right;font-variant-numeric:tabular-nums;";
   return `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;">
-    <thead><tr><th style="${th}">Knee</th><th style="${th}${n}">${esc(nameA || "Clip A")}</th><th style="${th}${n}">${esc(nameB || "Clip B")}</th><th style="${th}${n}">Change</th></tr></thead>
+    <thead><tr><th style="${th}">Knee</th><th style="${th}${n}">A · ${esc(nameA || "Clip A")}</th><th style="${th}${n}">B · ${esc(nameB || "Clip B")}</th><th style="${th}${n}">Change</th></tr></thead>
     <tbody>${rows.map(r => `<tr><td style="${td}">${esc(r.label)}</td><td style="${td}${n}">${esc(r.a)}</td><td style="${td}${n}">${esc(r.b)}</td><td style="${td}${n}">${esc(r.change)}</td></tr>`).join("")}</tbody>
   </table></div>
   <div style="margin-top:10px;font-size:16px;font-weight:800;color:var(--ink);line-height:1.4;">${esc(verdict(A, B))}</div>`;
