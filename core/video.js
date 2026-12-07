@@ -36,6 +36,10 @@ const esc = (v) => escapeHtml(v == null ? "" : String(v));
 export const FILM_TIP = "Film: camera at hip height, about 3 m away, facing her, whole body in frame.";
 export const EMPTY_STAGE = "On iPad: “Take Video” records, “Photo Library” opens a clip you have.";
 export const NOT_IN_PHOTOS = "A clip you just filmed is not in Photos yet — Save it, or Share → Save Video.";
+/* A saved row's Share opens the clip in panel A first: the iPad shares a file
+   only straight from a tap, and reading the clip from the database comes
+   between the row tap and the share sheet. */
+export const SHARE_NEXT = "Tap Share to put this clip in Photos (Save Video).";
 export const PERSIST_NOTE = "This iPad may clear saved clips when it is very low on space — share the ones you want to keep to Photos.";
 export const HOW_TO_READ = [
   { head: "The line:", text: "magenta runs hip → knee → ankle; the dashed line runs straight from hip to ankle. Filmed from the front, a knee on the dashed line is a straight force line." },
@@ -160,7 +164,7 @@ export function forceMoves() {
     const stepName = st ? ((st.levels[step - 1] || {}).name || "") : "";
     return { key: m.key, label: m.label, station: m.station || null, move: m.move || null, freeze: m.freeze, step, stepName };
   });
-  list.push({ key: "other", label: "Other clip", station: null, move: null, freeze: "the frame you want to check", step: null, stepName: "" });
+  list.push({ key: "other", label: "Other clip (program, anything else)", station: null, move: null, freeze: "the frame you want to check", step: null, stepName: "" });
   return list;
 }
 
@@ -603,17 +607,21 @@ export async function saveClip(id) {
   }
 }
 export async function pickClip(arg) {
-  const [id, clipId] = String(arg || "").split(":");
+  const [id, clipId, then] = String(arg || "").split(":");
   if (!["a", "b"].includes(id) || !clipId) return;
   flState.deleteArm = null;
   try {
     const rec = await clipStore.get(clipId);
     if (!rec || rec.athlete !== athleteId()) return;
     loadInto(id, rec.blob, { name: rec.name, saved: true, id: rec.id, frameTime: rec.frameTime, pts: rec.points || null,
-      note: rec.points ? "Saved frame and points." : "" });
+      note: then === "share" ? SHARE_NEXT : (rec.points ? "Saved frame and points." : "") });
     flState.panels[id].type = rec.type;
   } catch { /* nothing saved here */ }
   changed();
+  if (then === "share" && hasDom() && views[id] && views[id].el && typeof views[id].el.querySelector === "function") {
+    const btn = views[id].el.querySelector('[data-fl="share"]');
+    if (btn && btn.scrollIntoView) btn.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
 }
 export async function deleteClip(clipId) {
   if (!clipId) return;

@@ -141,6 +141,7 @@ ok(V.usageLine(0.4 * GB) === "Clips use 0.4 GB of 2 GB." && V.usageLine(0) === "
     "a steady frame; read the standing leg", "the lowest point; read the standing leg", "a ground contact", "the frame you want to check"];
   ok(Array.isArray(data.FORCE_MOVES) && list.length === 7, "six force-line moves and Other (" + list.length + ")");
   ok(list[list.length - 1].key === "other" && list[list.length - 1].freeze === "the frame you want to check", "Other is last: the program, anything else");
+  ok(list[list.length - 1].label === "Other clip (program, anything else)", "its chip says what it is for (plan v1): " + list[list.length - 1].label);
   ok(list.every(m => FREEZE.includes(m.freeze)), "every Freeze-on tip is the prototype's");
   const names = new Set(store.allPlanMoves().map(([, ex]) => ex.name));
   list.filter(m => m.key !== "other").forEach(m => {

@@ -266,7 +266,7 @@ function forceLineCard(vm) {
         <div style="min-width:0;"><div style="font-weight:900;font-size:15px;color:var(--ink);">${esc(c.name)}</div>
           <div style="font-size:13px;font-weight:700;color:var(--ink-soft);">${esc(c.when)} · ${esc(c.size)}${c.hasPoints ? " · frame and points saved" : ""}</div></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          ${small("pickClip", "a:" + c.id, "Open in A")}${small("pickClip", "b:" + c.id, "Open in B")}
+          ${small("pickClip", "a:" + c.id, "Open in A")}${small("pickClip", "b:" + c.id, "Open in B")}${small("pickClip", "a:" + c.id + ":share", "Share")}
           <button type="button" data-action="deleteClip" data-arg="${esc(c.id)}" style="${kidButton(c.armed ? "stop" : "neutral", { minH: 48, px: 15 })}padding:0 12px;">${c.armed ? "Tap again to delete" : "Delete"}</button>
         </div>
       </div>`).join("")

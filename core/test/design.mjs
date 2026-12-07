@@ -860,8 +860,8 @@ ok(tags(drawP("roomy").html).filter(t => t.tag === "button" && t.action === "red
     ok(chips.length === 7 && chips.every(t => pxOf(t.style, "min-height") >= ADULT_TAP_MIN && pxOf(t.style, "font-size") >= 15),
        "grownup force-line " + (wide ? "wide" : "narrow") + ": seven move buttons, 48px, 15px");
     const rows = tags(fc).filter(t => t.tag === "button" && ["pickClip", "deleteClip"].includes(t.action));
-    ok(rows.length === 3 && rows.every(t => pxOf(t.style, "min-height") >= ADULT_TAP_MIN && pxOf(t.style, "font-size") >= 15),
-       "grownup force-line: a saved clip's Open in A, Open in B and Delete are 48px, 15px");
+    ok(rows.length === 4 && rows.every(t => pxOf(t.style, "min-height") >= ADULT_TAP_MIN && pxOf(t.style, "font-size") >= 15),
+       "grownup force-line: a saved clip's Open in A, Open in B, Share and Delete are 48px, 15px (" + rows.length + ")");
     clean("grownup force-line " + (wide ? "wide" : "narrow"), fc, { kid: false });
   }
   V.flState.list = [];

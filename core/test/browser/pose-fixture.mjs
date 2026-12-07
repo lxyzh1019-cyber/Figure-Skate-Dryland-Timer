@@ -71,7 +71,7 @@ try {
   for (const [s, label] of [["l", "her left knee"], ["r", "her right knee"]]) {
     const d = Math.abs(read[s].dev - want[s].dev);
     ok(d <= 5, `${label}: ${read[s].dev.toFixed(1)}° off the line, reference ${want[s].dev.toFixed(1)}° (within ±5°: ${d.toFixed(1)})`);
-    if (want[s].dev >= 13) ok(read[s].dir === want[s].dir, `${label}: reads "${V.fmt(read[s])}", the reference says "${V.fmt(want[s])}"`);
+    ok(read[s].dir === want[s].dir, `${label}: reads "${V.fmt(read[s])}", the reference says "${V.fmt(want[s])}"`);
   }
   console.log("  model: left " + V.fmt(read.l) + " (ref " + V.fmt(want.l) + "), right " + V.fmt(read.r) + " (ref " + V.fmt(want.r) + ")");
 } finally {

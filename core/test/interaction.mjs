@@ -170,7 +170,17 @@ const hasSend = html => /data-action="sendWeeklyReport"/.test(html);
 {
   localStorage.clear(); store.migrate();
   globalThis.fetch = () => Promise.reject(new Error("no net"));
+  /* The root records its listeners, so a real change event can be fired at
+     main.js's own handler (round 16 PR 3: the clip file input). */
+  const rootListeners = {};
+  const realGetById = document.getElementById;
+  document.getElementById = (id) => {
+    const el = realGetById(id);
+    if (id === "app") el.addEventListener = (type, fn) => { (rootListeners[type] = rootListeners[type] || []).push(fn); };
+    return el;
+  };
   const main = await import(base + "main.js");
+  document.getElementById = realGetById;
   const gate = await import(base + "gate.js");
   store.updateSettings({ cloudMirror: false, parentEmail: "mom@example.com", athleteName: "Robin" });
   const opened = [];
@@ -208,6 +218,7 @@ const hasSend = html => /data-action="sendWeeklyReport"/.test(html);
      "a move picker, two clip panels and the compare table");
   ok(/How to read it/.test(fHtml) && /Not a medical measure/.test(fHtml), "and How to read it");
   ok(/Clips use 0 GB of 2 GB\./.test(fHtml), "and the storage line");
+  ok(/data-action="videoMove" data-arg="other"[^>]*>Other clip \(program, anything else\)</.test(fHtml), "the Other chip says what it is for: program, anything else");
   const file = new File(["clip"], "IMG_0042.MOV", { type: "video/quicktime" });
   gate.unlockByPasskey();
   main.actions.openClip({ panel: "a", file });
@@ -224,6 +235,34 @@ const hasSend = html => /data-action="sendWeeklyReport"/.test(html);
   ok(shared.length === 1 && downloads.length === 1 && downloads[0].name === "IMG_0042.MOV", "where files cannot be shared, a download link instead");
   await main.actions.shareClip("b");
   ok(shared.length === 1 && downloads.length === 1, "an empty panel shares nothing");
+  /* A saved clip's row has its own Share: it opens the clip in panel A and
+     says to tap Share there (the iPad shares only straight from a tap, so the
+     sheet is not opened after the database read). */
+  V.flState.list = [{ id: "clip-9", name: "Drop landing · Mon 7 Dec", iso: "2026-12-07", size: 4, move: "landings", hasPoints: false }];
+  const lHtml = gscreen.grownupScreen({ ...gvm.buildGrownupVM({ grownupTab: "formcheck", gsScope: "week", isWide: true }), grownupUnlocked: true });
+  ok(/data-action="pickClip" data-arg="a:clip-9:share"[^>]*>Share</.test(lHtml), "each saved clip row has a Share button");
+  const blob = new File(["saved"], "saved.mp4", { type: "video/mp4" });
+  const realGet = V.clipStore.get;
+  V.clipStore.get = async id => (id === "clip-9" ? { id, athlete: store.athleteId(), name: "Drop landing · Mon 7 Dec", blob, type: "video/mp4", frameTime: null, points: null } : null);
+  const before = shared.length + downloads.length;
+  await V.pickClip("a:clip-9:share");
+  V.clipStore.get = realGet;
+  ok(V.flState.panels.a.id === "clip-9" && V.flState.panels.a.file === blob, "the row's Share opens that clip in panel A");
+  ok(V.flState.panels.a.note === V.SHARE_NEXT && /Share/.test(V.SHARE_NEXT || ""), "and says to tap Share there: " + V.flState.panels.a.note);
+  ok(shared.length + downloads.length === before, "it does not open the share sheet by itself");
+  V.flState.list = [];
+  /* The file input → openClip, through main.js's real change handler: the
+     File chosen on the iPad's own sheet rides along to the panel named. */
+  {
+    const chosen = new File(["clip"], "IMG_0044.MOV", { type: "video/quicktime" });
+    const input = { matches: sel => sel === '[data-input="videoClip"]', value: "C:\\fakepath\\IMG_0044.MOV", files: [chosen], dataset: { input: "videoClip", key: "b" } };
+    ok((rootListeners.change || []).length > 0, "main.js listens for the clip input's change");
+    gate.unlockByPasskey();
+    (rootListeners.change || []).forEach(fn => fn({ type: "change", target: input, preventDefault() {} }));
+    ok(V.flState.panels.b.file === chosen && V.flState.panels.b.saved === false, "choosing a clip on the file input opens it in that panel (B), not saved yet");
+    ok(input.value === "", "and clears the input, so the same clip can be chosen again");
+    gate.lockGate();
+  }
   gate.lockGate();
 }
 
