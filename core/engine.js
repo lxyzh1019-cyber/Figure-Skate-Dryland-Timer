@@ -1972,7 +1972,7 @@ export function dayPlanState(dayKey, opts = {}) {
   const seen = new Set(), didMove = new Set(), touched = new Set();
   circuits.forEach(c => {
     const base = Number.isFinite(Number(c.roundBase)) ? Number(c.roundBase) : 1;
-    let bPlanned = 0, bDone = 0, bPerformed = 0, bSkipped = 0, bSecs = 0;
+    let bPlanned = 0, bDone = 0, bPerformed = 0, bSkipped = 0;
     for (let r = 1; r <= c.rounds; r++) {
       c.exercises.forEach(station => {
         const round = base + r - 1;
@@ -1980,7 +1980,7 @@ export function dayPlanState(dayKey, opts = {}) {
         if (!ex) return;
         const id = logicalRowId({ block: c.block, round, name: ex.name });
         const row = byId.get(id);
-        planned++; bPlanned++; bSecs += refTime(ex);
+        planned++; bPlanned++;
         seen.add(ex.name);
         const status = !row ? "missing"
           : row.banked ? "banked"
@@ -2013,7 +2013,9 @@ export function dayPlanState(dayKey, opts = {}) {
       block: c.block, name: c.name, rounds: c.rounds,
       perRound: c.exercises.length,
       planned: bPlanned, done: bDone, performed: bPerformed, skipped: bSkipped,
-      mins: Math.max(1, Math.round(bSecs / 60))
+      /* The same estimate as the parts and the session screen (round 16,
+         decision 3A): work, change and rest — not work seconds alone. */
+      mins: Math.max(1, Math.round(estimateSessionSecs([c]) / 60))
     });
   });
 

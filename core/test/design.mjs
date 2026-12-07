@@ -581,6 +581,11 @@ for (const [name, html] of [["wide", wideHtml], ["narrow", tscreen.todayNarrow({
 
 /* ---- 3b. TODAY (PR 4): Card A day card, order, phone fold, sizes ------- */
 {
+  /* The sessions run above train on the plan's own days; when the real date
+     is one of those days its card reads "Completed", not the active card this
+     section draws. Their records step aside for this section and come back. */
+  const keptSessions = localStorage.getItem(store.LS_SESSIONS);
+  localStorage.removeItem(store.LS_SESSIONS);
   const todayKey = tvm.buildTodayVM({ expanded: {}, isWide: true }).todayKey;
   const day = data.DAYS[todayKey] && !data.DAYS[todayKey].spa ? todayKey : today;
   const T = (layout, extra = {}) => {
@@ -650,6 +655,7 @@ for (const [name, html] of [["wide", wideHtml], ["narrow", tscreen.todayNarrow({
     ok(/background:rgba\(255,255,255,0\.55\);border-radius:9px;overflow:hidden;">\s*<div style="width:[\d.]+%;height:100%;background:var\(--xp-bar,var\(--sun\)\);/.test(map2),
        label + ": the journey XP bar is on the points-bar (xp-bar) slot on a white 55% track");
   }
+  if (keptSessions != null) localStorage.setItem(store.LS_SESSIONS, keptSessions);
 }
 
 /* ---- 4. BODY CHECK (PR 3): every step, both layouts, no allowance ------ */
@@ -790,6 +796,23 @@ ok(tags(drawP("roomy").html).filter(t => t.tag === "button" && t.action === "red
     clean("grownup station steps " + (wide ? "wide" : "narrow"), html, { kid: false });
   }
   store.answerStepUp("front", false);
+}
+
+/* Round 16, decision 1A: the Independence Ladder rates the main set's seven
+   stations as the plan names them, not the old plan's moves — and the form
+   check's "key move" boost finds the move of each station again. */
+{
+  const vm = gvm.buildGrownupVM({ gsScope: "week", grownupTab: "coaching", isWide: true });
+  const rows = vm.coaching.ladderRows.map(r => r.name);
+  ok(rows.join(", ") === "Power, Front, Side, Twist, Hip, Back, Physio", "the Ladder lists the main set's 7 stations: " + rows.join(", "));
+  const mainMoves = store.allPlanMoves().filter(([b]) => b === "main").map(([, ex]) => ex);
+  const ladderOf = (ex) => data.TOP7_OF[ex.name] || (data.TOP7.includes(ex.stationLabel) ? ex.stationLabel : "");
+  const orphan = mainMoves.filter(ex => !ladderOf(ex)).map(ex => ex.name);
+  ok(orphan.length === 0, "every main-set move belongs to a Ladder row" + (orphan.length ? " (" + orphan.join(", ") + ")" : ""));
+  ok(rows.every(r => mainMoves.some(ex => ladderOf(ex) === r)), "and every Ladder row has a move in the week");
+  const boosted = vm.formCheck.queue.filter(c => /one of the 7 key stations/.test(c.why));
+  ok(boosted.length > 0 && boosted.every(c => ladderOf(mainMoves.find(ex => ex.name === c.name) || {})),
+     "the form check pushes a key station's move first (" + boosted.map(c => c.name).join(", ") + ")");
 }
 
 /* ---- 5. THE GROWN-UP ZONE, every tab (PR 6; tap floor 48) --------------- */

@@ -279,7 +279,6 @@ export const LIGHT_ROUNDS = Object.fromEntries(
 export const VALGUS_FLOOR = "Box Jump → Stick";
 export const VALGUS_PROGRESSIONS = ["Lateral Bound → Stick", "Rotational Jump w/ Frozen Landing", "Skater Jump", "Turn-and-Stick Single-Leg Landing"];
 
-/* Top-7 exercises tracked on the Independence Ladder. */
 /* ---- structured prescriptions -------------------------------------------
    The runner counts a rep move from `prescription` (sets × reps × sides ×
    directions, tempo, hold), never from the display string. Where a dose is
@@ -290,11 +289,11 @@ export const VALGUS_PROGRESSIONS = ["Lateral Bound → Stick", "Rotational Jump 
    counting to ten. The Pull-Up's "then max clean" is self-paced after its
    three eccentric singles. */
 
-export const TOP7 = [
-  "Eccentric Step-Down", "Pull-Up (heavy)", "Box Jump → Stick",
-  "Skater Jump", "Rotational Jump w/ Frozen Landing",
-  "Spin Board Backspin Hold", "Turn-and-Stick Single-Leg Landing"
-];
+/* The Independence Ladder (round 16, decision 1A): the main set's seven
+   stations as the plan's main-set table names them. A core station's moves
+   carry the name as their stationLabel; the power and physio moves are listed
+   in TOP7_OF, below the moves. */
+export const TOP7 = ["Power", "Front", "Side", "Twist", "Hip", "Back", "Physio"];
 
 /* The one question the coach asks out loud at the end of the skill block. The
    options used to be hardcoded in shared core/ as the swimmer's three — so the
@@ -478,6 +477,10 @@ const PHYSIO_R3_O = ({ name: "Band Toe Walk to the Side", block: "main", driver:
   parentWatch: "The toes turn out or the band goes slack", fix: "Smaller steps; keep the band tight",
   transfer: "Stable ankles and hips for edges" });
 const PHYSIO = XR(PHYSIO_R1_O, [PHYSIO_R1_O, PHYSIO_R2_O, PHYSIO_R3_O]);
+// The Ladder row of each power and physio move (TOP7, above).
+export const TOP7_OF = Object.fromEntries([
+  ...[PULL, CALF, NORDIC, JUMPS].map(o => [o.name, "Power"]),
+  ...[PHYSIO_R1_O, PHYSIO_R2_O, PHYSIO_R3_O].map(o => [o.name, "Physio"])]);
 
 /* ---- the morning stretch (Mon–Sat, about 13 min) ---- */
 const M = (o) => X({ block: "morning", driver: "time", ...o });
@@ -588,7 +591,7 @@ export const DAYS = {
     recoveryHolds: [
       X({ name: "Standing Quad Stretch", parentWatch: "Knee swings forward or out, or the back arches", fix: "Knees together; hold the wall", transfer: "A loose front of thigh for landings", area: 8, block: "recovery", driver: "reps", prescription: { reps: 3, sides: 2, holdSeconds: 20 }, dose: "3 × 20 s each side", cue: "Knees together; hold a wall." }),
       X({ name: "Toe Towel Pull", parentWatch: "Pulling hard, or pain past 7", fix: "Pull gently; ease to 6–7", transfer: "Free ankles for deep knee bend in the boot", area: 15, block: "recovery", driver: "reps", prescription: { reps: 3, sides: 2, holdSeconds: 20 }, dose: "3 × 20 s each side", cue: "Towel round the toes; pull gently toward you." }),
-      X({ name: "Hip Circles", parentWatch: "The body tips or the hips drop", fix: "Hand on a wall; smaller circles", transfer: "Free hips for spins and spirals", area: 7, block: "recovery", driver: "reps", prescription: { reps: 3, sides: 2, dirs: 2 }, dose: "3 each way", cue: "Gentle, controlled circles." }),
+      X({ name: "Hip CARs", parentWatch: "The pelvis or trunk moves, or the body tips", fix: "Hand on a wall; smaller circle", transfer: "Free hips for spins and spirals", area: 7, block: "recovery", driver: "reps", prescription: { reps: 3, sides: 2, dirs: 2 }, dose: "3 each way", cue: "Gentle, controlled rotations." }),
       X({ name: "Superman", parentWatch: "Your neck craning up and your arms flapping fast", fix: "Lift lower, look at the floor, and hold the shape still", transfer: "A long back for spirals and laybacks", area: 11, block: "recovery", driver: "reps", prescription: { reps: 3, holdSeconds: 8 }, dose: "3 × 8 s", cue: "Lift your chest, long not crunched.", searchableName: "superman thoracic extension hold" }),
       X({ name: "Active Split Slide", parentWatch: "Your pelvis twisting to let you slide further", fix: "Slide less far and keep both hip bones facing the same way", transfer: "Splits for spirals and split jumps", area: 14, block: "recovery", driver: "time", work: 60, eachSide: true, dose: "30 s each side", cue: "Own end-range, hips square — never passive over-split.", searchableName: "active split flexibility drill" }),
       X({ name: "Half-Kneeling Hip-Flexor Hold", parentWatch: "Low back arches or the chest leans", fix: "Tuck the tail under; stand taller", transfer: "Long hips for spirals and a tall line", area: 7, block: "recovery", driver: "time", work: 60, eachSide: true, dose: "30 s each side", cue: "Tuck your tail under, stand tall.", searchableName: "half kneeling hip flexor stretch" })
@@ -600,12 +603,10 @@ export const DAYS = {
 
 export const STANDING_RULES = [
   "No-Debt / Stop: a missed day is never doubled. Quality over quantity.",
-  "Valgus gate: jumps stay at Box Jump → Stick until 2 weeks in a row with at least 5 graded landings each, all clean — left knee tracks over the toe.",
-  "Jump fatigue gate: 2 poor landings in a row → drop one round tier (🟢→🟡→🔴).",
-  "Spin dizziness stop: dizzy >30–45s, nausea, headache, or balance worse after → stop the spin block.",
-  "Pull Series: 2× heavy / 1–2× scap / NEVER to failure. Kip or swing → dead-hang only.",
-  "Bilateral ankle gate (right deeper): Ankle Rock first every session before single-leg / loaded work.",
-  "Coordination always FRESH — first after warm-up, never to fatigue."
+  "Jump sets end at the first loud or caving landing.",
+  "Pull-Ups: full hang to chin over the bar; count clean reps only.",
+  "Stretch: no pressing by a parent; she says a number 0–10 and stays at 6–7.",
+  "Sunday: never roll the low back or neck; massage gun by a parent only."
 ];
 
 export const ENGAGEMENT_SYSTEMS = {

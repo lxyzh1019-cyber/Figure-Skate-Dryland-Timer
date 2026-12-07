@@ -736,6 +736,13 @@ ok(/CACHE_PREFIX/.test(swSrc) && /k\.startsWith\(CACHE_PREFIX\)/.test(swSrc),
     const stale = texts.map(([where, t]) => [where, oldIn(t)]).filter(([, hit]) => hit.length);
     same(stale.length, 0, "no quiz question names a move the week no longer runs" +
       (stale.length ? " (" + stale.map(([w, h]) => w + ": " + h.join(", ")).join("; ") + ")" : ""));
+    /* Decision 4A: the grown-up's standing rules are rules of this week — no
+       old move, and no gate or block the week no longer has (the valgus and
+       jump-fatigue gates, the coordination block, weekday rope, the spin block). */
+    const staleRules = data.STANDING_RULES.map(r => [r, oldIn(r).concat(
+      (String(r).match(/\bgates?\b|coordination|jump rope|spin block/ig) || []).map(low))]).filter(([, hit]) => hit.length);
+    same(staleRules.length, 0, "every standing rule is a rule of this week" +
+      (staleRules.length ? " (" + staleRules.map(([r, h]) => "“" + r.slice(0, 40) + "…”: " + h.join(", ")).join("; ") + ")" : ""));
   }
 
   // The principles must actually REACH her. Left to the draw they were four

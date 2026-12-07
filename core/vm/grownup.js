@@ -18,7 +18,7 @@
 
 import { STEPS } from "../data.js";
 import { loadStationSteps, STEP_MAX } from "../store.js";
-import { DAYS, WEEK_ORDER, DAY_SHORT, STANDING_RULES, ENGAGEMENT_SYSTEMS, TOP7, PRIZE_POOL, BLOCK_LABEL, BLOCK_ORDER, BODY_ZONES, videoSearchUrl, fmtXp, doseLines } from "../data.js";
+import { DAYS, WEEK_ORDER, DAY_SHORT, STANDING_RULES, ENGAGEMENT_SYSTEMS, TOP7, TOP7_OF, PRIZE_POOL, BLOCK_LABEL, BLOCK_ORDER, BODY_ZONES, videoSearchUrl, fmtXp, doseLines } from "../data.js";
 import { redeemedPrizesForReview, allPlanMoves } from "../store.js";
 import { ATHLETE_DEFAULT, CSV_FILE_PREFIX, FEATURES } from "../sport.js";
 import { gateUnlocked, GATE_REASON } from "../gate.js";
@@ -744,7 +744,10 @@ export function buildGrownupVM(state) {
     if (ex && ex.name && !moveMeta[ex.name]) moveMeta[ex.name] = ex;
   });
 
-  /* Priority: what failed last time, then the key moves, then whatever she uses
+  /* The Ladder row a move belongs to (round 16, 1A): a core station's label,
+     or the power / physio row the app lists it under; "" for any other move. */
+  const ladderOf = (ex) => (TOP7_OF || {})[ex.name] || (TOP7.includes(ex.stationLabel) ? ex.stationLabel : "");
+  /* Priority: what failed last time, then the key stations, then whatever she uses
      most and claims near-perfect but has never been verified. */
   const fcCandidates = Object.keys(moveMeta).map(name => {
     const self = selfByMove[name] || { asked: 0, clean: 0 };
@@ -754,7 +757,7 @@ export function buildGrownupVM(state) {
     let score = used;
     let why = used + " session" + (used === 1 ? "" : "s");
     if (last && last.pass === false) { score += 1000; why = "failed your last check — re-check it"; }
-    else if (TOP7.includes(name)) { score += 300; why = "one of the 7 key moves · " + why; }
+    else if (ladderOf(moveMeta[name])) { score += 300; why = "one of the 7 key stations · " + why; }
     if (selfPct === 100 && !last) { score += 200; why = "she reports 100% clean, never verified · " + why; }
     if (last && last.pass === true) score -= 400;                 // recently confirmed, deprioritise
     return {

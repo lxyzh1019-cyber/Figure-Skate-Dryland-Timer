@@ -240,7 +240,7 @@ const WEEK = {
 const PLAN_MINS = { monday: 24, tuesday: 21.5, wednesday: 24, thursday: 23.5, friday: 25.5, saturday: 24, sunday: 37 };
 const SUNDAY = ["Rope Intervals", "Calves — foam roller", "Front of thigh — foam roller", "Glutes — foam roller",
   "Upper back — foam roller", "Touch-up — massage gun (parent)", "Side of thigh — foam roller", "Standing Quad Stretch",
-  "Toe Towel Pull", "Hip Circles", "Superman", "Active Split Slide", "Half-Kneeling Hip-Flexor Hold"];
+  "Toe Towel Pull", "Hip CARs", "Superman", "Active Split Slide", "Half-Kneeling Hip-Flexor Hold"];
 const SPORT_STRETCH = "Kneeling Backbend";
 
 /* =====================================================================
@@ -292,6 +292,13 @@ const SPORT_STRETCH = "Kneeling Backbend";
      "Sunday runs the plan's recovery list in order: " + sun[0].exercises.map(e => e.name).join(" | "));
   const sunMin = engine.estimateSessionSecs(sun) / 60;
   ok(Math.abs(sunMin - PLAN_MINS.sunday) <= 2, "Sunday's estimate " + sunMin.toFixed(1) + " min is within 2 of " + PLAN_MINS.sunday);
+  // Decision 5 (your note): Hip CARs, not hip circles — 3 each way, each leg,
+  // the controlled rotation the app ran before round 16, with its how-to and voice name.
+  const cars = sun[0].exercises.find(e => e.name === "Hip CARs");
+  ok(cars && cars.cue === "Gentle, controlled rotations." && cars.prescription.reps === 3
+     && cars.prescription.sides === 2 && cars.prescription.dirs === 2, "Hip CARs: 3 each way, each leg, controlled rotations");
+  ok(data.EXERCISE_HOWTO["Hip CARs"] && data.PRONUNCIATION_MAP["Hip CARs"] === "Hip Cars",
+     "Hip CARs: its how-to video and its spoken name apply again");
   // The stretch, Mon–Sat, about 13 min.
   ok(data.MORNING.length === 9 && data.MORNING.map(e => e.name).includes(SPORT_STRETCH),
      "the morning stretch is the plan's nine moves, with this app's sport stretch (" + SPORT_STRETCH + ")");

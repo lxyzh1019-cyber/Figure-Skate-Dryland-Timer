@@ -764,7 +764,7 @@ function coachingTab(vm) {
       </div>`)}
     ${card(`
       ${secTitle("Independence Ladder · Top 7")}
-      <div style="font-size:13px;color:var(--ink-soft);margin:4px 0 12px;line-height:1.3;">L1 guided → L5 fully independent. Tap the rung she's earned for each move.</div>
+      <div style="font-size:13px;color:var(--ink-soft);margin:4px 0 12px;line-height:1.3;">L1 guided → L5 fully independent. Tap the rung she's earned for each station.</div>
       <div style="display:flex;flex-direction:column;gap:10px;">
         ${c.ladderRows.map(r => `
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">

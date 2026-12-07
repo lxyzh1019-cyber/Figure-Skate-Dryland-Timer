@@ -738,6 +738,27 @@ for (const c of CARE) {
   clock.restore();
   fresh();
 }
+/* Round 16, decision 3A: one number for one part. The block list under the
+   parts said "3 min" / "15 min" (work seconds only) while the parts above it
+   said "about 4" / "about 19" (the session estimate, with change and rest
+   time). Every training day and light: a block's minutes are its part's. */
+{
+  fresh();
+  let checked = 0;
+  for (const k of Object.keys(data.DAYS).filter(k => !data.DAYS[k].spa)) {
+    for (const light of ["green", "yellow", "red"]) {
+      const plan = engine.dayPlanState(k, { rows: [], light });
+      const parts = tvm.partsView({ dayKey: k, todayIso: MON, sessions: [], careRec: null, light, trainedToday: false });
+      for (const b of plan.blocks) {
+        const part = parts.items.find(i => i.key === b.block);
+        if (!part) continue;
+        same(b.mins, part.mins, k + " " + light + ": the " + b.block + " block says the same minutes as its part");
+        checked++;
+      }
+    }
+  }
+  ok(checked >= 30, "block and part minutes compared on every training day (" + checked + ")");
+}
 // Review fix: the Body Check light holds for the day across parts, but a pain
 // stop in ANY sitting today — the stretch included — sends the next part back
 // through the check.
