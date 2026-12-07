@@ -35,6 +35,7 @@ import { passkeySupported, hasPasskey, enrollPasskey, verifyPasskey, forgetPassk
 import { loadSessions, loadDayProgress } from "./store.js";
 import { setStationStep as storeSetStationStep, askStepUp, answerStepUp } from "./store.js";
 import { saveSplitCheck as storeSaveSplitCheck, markReportSent } from "./store.js";
+import * as video from "./video.js";
 import { loadGate, saveGate, loadLadderRungs, saveLadderRungs, loadTracker, saveTracker, getCurrentTrackerWeek, setEngagementPick, switchProfile, addProfile, renameProfile, activeProfileId, LS_SESSIONS, recordFormVerdict, repairPrizeWallet, redeemedPrizesForReview, restorePrize } from "./store.js";
 
 export const state = {
@@ -287,6 +288,8 @@ function paint() {
   else { renderToday(); }
   const ov = overlaysHtml();
   if (ov) root.insertAdjacentHTML("beforeend", ov);
+  // The force-line check's clip panels live through a redraw (round 16 PR 3).
+  video.mountForceLine(root);
 }
 
 /* ---- delegated actions ---- */
@@ -1049,6 +1052,17 @@ Object.assign(RAW, {
     storeSaveSplitCheck(vals);
     render();
   },
+  /* Round 16 PR 3 — the force-line check (Grown-up › Form check). Every one is
+     the grown-up's: none is on the kid-safe list. The clip store is the
+     device's own (IndexedDB) and nothing here touches her steps, XP or any
+     stored key the backup or the cloud reads. */
+  videoMove(arg) { video.setMove(arg); },
+  openClip(arg) { video.openClip(arg); },
+  saveClip(arg) { return video.saveClip(arg); },
+  lookOnlyClip(arg) { video.lookOnly(arg); },
+  pickClip(arg) { return video.pickClip(arg); },
+  deleteClip(arg) { return video.deleteClip(arg); },
+  shareClip(arg) { return video.shareClip(arg); },
   setLadderRung(arg) {
     const [name, lvl] = arg.split("|");
     const rungs = loadLadderRungs();
@@ -1258,6 +1272,16 @@ function runRestore(file, opts) {
 }
 
 root.addEventListener("change", e => {
+  // "🎥 Record or choose clip" — one file input; the iPad offers Take Video or
+  // Photo Library. The File rides along, like a backup restore's, so a grown-up
+  // who unlocks opens the clip that was chosen.
+  if (e.target.matches && e.target.matches('[data-input="videoClip"]')) {
+    const file = e.target.files && e.target.files[0];
+    const panel = (e.target.dataset && e.target.dataset.key) === "b" ? "b" : "a";
+    e.target.value = "";
+    if (file) dispatch("openClip", { panel, file });
+    return;
+  }
   if (!(e.target.matches && e.target.matches('[data-input="restoreBackup"]'))) return;
   const file = e.target.files && e.target.files[0];
   e.target.value = "";
@@ -1303,6 +1327,9 @@ function boot() {
     state.storageError = { name: settings.athleteName || "your athlete" };
     if (!state.inSession) render();
   });
+  // A clip saved, deleted or listed (they finish later, in IndexedDB) redraws
+  // the Grown-up screen — never a running session.
+  video.onForceLineChange(() => { if (!state.inSession && state.nav === "grownup") render(); });
   migrate();
   // Try-it survives a reload now (it lives in settings), and expires on its own
   // if it was armed hours ago and never used.

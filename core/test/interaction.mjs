@@ -170,7 +170,17 @@ const hasSend = html => /data-action="sendWeeklyReport"/.test(html);
 {
   localStorage.clear(); store.migrate();
   globalThis.fetch = () => Promise.reject(new Error("no net"));
+  /* The root records its listeners, so a real change event can be fired at
+     main.js's own handler (round 16 PR 3: the clip file input). */
+  const rootListeners = {};
+  const realGetById = document.getElementById;
+  document.getElementById = (id) => {
+    const el = realGetById(id);
+    if (id === "app") el.addEventListener = (type, fn) => { (rootListeners[type] = rootListeners[type] || []).push(fn); };
+    return el;
+  };
   const main = await import(base + "main.js");
+  document.getElementById = realGetById;
   const gate = await import(base + "gate.js");
   store.updateSettings({ cloudMirror: false, parentEmail: "mom@example.com", athleteName: "Robin" });
   const opened = [];
@@ -190,6 +200,70 @@ const hasSend = html => /data-action="sendWeeklyReport"/.test(html);
   main.actions.sendWeeklyReport();
   ok(main.state.gateAsk === null && opened.length === 2 && opened[1] === opened[0], "her send opens the same mailto, no PIN");
   ok(Object.keys(store.settings.reportSent || {}).includes(util.reportWeek(util.todayISODate()).from), "and marks the week sent");
+
+  /* ---- ROUND 16 PR 3: THE FORCE-LINE CHECK (Grown-up › Form check) --------
+     The card is on the Form check tab, above the claims; it names the move,
+     the filming tip and the move's Freeze-on tip, and holds the clip panels.
+     A clip opened through the iPad's own sheet (one file input) lands in its
+     panel; Share hands that clip to the iPad's share sheet (Save Video puts it
+     in Photos), or a download link where the browser cannot share files. */
+  const V = await import(base + "video.js");
+  const fc = gvm.buildGrownupVM({ grownupTab: "formcheck", gsScope: "week", isWide: true });
+  ok(fc.forceLine && fc.forceLine.moves.length === 7 && fc.forceLine.moves[0].on, "the Form check VM has the force-line card, first move chosen");
+  const fHtml = gscreen.grownupScreen({ ...fc, grownupUnlocked: true });
+  ok(/Force-line check/.test(fHtml) && fHtml.indexOf("Force-line check") < fHtml.indexOf("What she claims vs what you saw"),
+     "the card sits at the top of the Form check tab");
+  ok(fHtml.includes(V.FILM_TIP) && /Freeze on:<\/b> the deepest point of the landing\./.test(fHtml), "with the filming tip and the move's Freeze-on tip");
+  ok(/data-action="videoMove"/.test(fHtml) && /data-fl-host="a"/.test(fHtml) && /data-fl-host="b"/.test(fHtml) && /data-fl-host="cmp"/.test(fHtml),
+     "a move picker, two clip panels and the compare table");
+  ok(/How to read it/.test(fHtml) && /Not a medical measure/.test(fHtml), "and How to read it");
+  ok(/Clips use 0 GB of 2 GB\./.test(fHtml), "and the storage line");
+  ok(/data-action="videoMove" data-arg="other"[^>]*>Other clip \(program, anything else\)</.test(fHtml), "the Other chip says what it is for: program, anything else");
+  const file = new File(["clip"], "IMG_0042.MOV", { type: "video/quicktime" });
+  gate.unlockByPasskey();
+  main.actions.openClip({ panel: "a", file });
+  ok(V.flState.panels.a.file === file && V.flState.panels.a.saved === false, "Record or choose clip: the clip lands in panel A, not saved yet");
+  const shared = [], downloads = [];
+  V.shareSeam.canShare = d => !!(d && d.files && d.files.length);
+  V.shareSeam.share = d => { shared.push(d); return Promise.resolve(); };
+  V.shareSeam.download = f => { downloads.push(f); };
+  await main.actions.shareClip("a");
+  ok(shared.length === 1 && shared[0].files.length === 1 && shared[0].files[0].name === "IMG_0042.MOV" && downloads.length === 0,
+     "Share hands the clip itself to the iPad's share sheet");
+  V.shareSeam.canShare = () => false;
+  await main.actions.shareClip("a");
+  ok(shared.length === 1 && downloads.length === 1 && downloads[0].name === "IMG_0042.MOV", "where files cannot be shared, a download link instead");
+  await main.actions.shareClip("b");
+  ok(shared.length === 1 && downloads.length === 1, "an empty panel shares nothing");
+  /* A saved clip's row has its own Share: it opens the clip in panel A and
+     says to tap Share there (the iPad shares only straight from a tap, so the
+     sheet is not opened after the database read). */
+  V.flState.list = [{ id: "clip-9", name: "Drop landing · Mon 7 Dec", iso: "2026-12-07", size: 4, move: "landings", hasPoints: false }];
+  const lHtml = gscreen.grownupScreen({ ...gvm.buildGrownupVM({ grownupTab: "formcheck", gsScope: "week", isWide: true }), grownupUnlocked: true });
+  ok(/data-action="pickClip" data-arg="a:clip-9:share"[^>]*>Share</.test(lHtml), "each saved clip row has a Share button");
+  const blob = new File(["saved"], "saved.mp4", { type: "video/mp4" });
+  const realGet = V.clipStore.get;
+  V.clipStore.get = async id => (id === "clip-9" ? { id, athlete: store.athleteId(), name: "Drop landing · Mon 7 Dec", blob, type: "video/mp4", frameTime: null, points: null } : null);
+  const before = shared.length + downloads.length;
+  await V.pickClip("a:clip-9:share");
+  V.clipStore.get = realGet;
+  ok(V.flState.panels.a.id === "clip-9" && V.flState.panels.a.file === blob, "the row's Share opens that clip in panel A");
+  ok(V.flState.panels.a.note === V.SHARE_NEXT && /Share/.test(V.SHARE_NEXT || ""), "and says to tap Share there: " + V.flState.panels.a.note);
+  ok(shared.length + downloads.length === before, "it does not open the share sheet by itself");
+  V.flState.list = [];
+  /* The file input → openClip, through main.js's real change handler: the
+     File chosen on the iPad's own sheet rides along to the panel named. */
+  {
+    const chosen = new File(["clip"], "IMG_0044.MOV", { type: "video/quicktime" });
+    const input = { matches: sel => sel === '[data-input="videoClip"]', value: "C:\\fakepath\\IMG_0044.MOV", files: [chosen], dataset: { input: "videoClip", key: "b" } };
+    ok((rootListeners.change || []).length > 0, "main.js listens for the clip input's change");
+    gate.unlockByPasskey();
+    (rootListeners.change || []).forEach(fn => fn({ type: "change", target: input, preventDefault() {} }));
+    ok(V.flState.panels.b.file === chosen && V.flState.panels.b.saved === false, "choosing a clip on the file input opens it in that panel (B), not saved yet");
+    ok(input.value === "", "and clears the input, so the same clip can be chosen again");
+    gate.lockGate();
+  }
+  gate.lockGate();
 }
 
 console.log("✓ interaction passed (" + passed + " assertions)");

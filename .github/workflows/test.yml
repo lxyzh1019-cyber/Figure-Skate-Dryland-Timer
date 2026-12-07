@@ -22,6 +22,15 @@ jobs:
         with:
           node-version: 22
       - run: npm test
+      # Round 16 PR 3: the force-line check's pose model, run by the app's own
+      # worker on MediaPipe's test photo in a real browser
+      # (core/test/browser/pose-fixture.mjs). Playwright is installed for this
+      # step only; package.json stays dependency-free.
+      - name: Pose model fixture (browser)
+        run: |
+          npm i --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+          node core/test/browser/pose-fixture.mjs
       # Feature check (hz-claude-config, Q10 B): each feature in the FEATURES.md
       # map whose files changed must name a test that exists and be in the pull
       # request's impact table.

@@ -14,7 +14,7 @@
 globalThis.localStorage = (() => { const m = new Map(); return {
   getItem: k => (m.has(k) ? m.get(k) : null),
   setItem: (k, v) => m.set(k, String(v)),
-  removeItem: k => m.delete(k), clear: () => m.clear() }; })();
+  removeItem: k => m.delete(k), clear: () => m.clear(), _keys: () => m.keys() }; })();
 globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
 globalThis.window = {
   SpeechSynthesisUtterance: globalThis.SpeechSynthesisUtterance,
@@ -422,8 +422,12 @@ const ARG = {
   pickAthlete: "someone-else", renameAthlete: "Hacked", nav: "grownup",
   rPickLight: "green", restoreBackup: null,
   // Round 16 PR 2: values that would really be saved.
-  saveSplitCheck: "18|21|30", saveParentEmail: "parent@example.com"
+  saveSplitCheck: "18|21|30", saveParentEmail: "parent@example.com",
+  // Round 16 PR 3: the force-line check — a move, a clip, a panel, a saved clip.
+  videoMove: "landings", openClip: { panel: "a", file: new File(["clip"], "IMG_0042.MOV", { type: "video/quicktime" }) },
+  saveClip: "a", lookOnlyClip: "a", pickClip: "a:clip-1", deleteClip: "clip-1", shareClip: "a"
 };
+const VIDEO_ACTIONS = ["videoMove", "openClip", "saveClip", "lookOnlyClip", "pickClip", "deleteClip", "shareClip"];
 const gatedNames = main.actionNames().filter(n => !gate.UNGATED_ACTIONS.includes(n));
 ok(gatedNames.length > 20, "there are " + gatedNames.length + " gated actions to check");
 // Round 16: the step actions are on the list — a grown-up's call, never hers.
@@ -435,6 +439,10 @@ ok(gatedNames.length > 20, "there are " + gatedNames.length + " gated actions to
      n + " is gated and says what the grown-up is approving"));
 ok(main.actionNames().includes("sendWeeklyReport") && gate.UNGATED_ACTIONS.includes("sendWeeklyReport"),
    "sendWeeklyReport is on the kid-safe list");
+// Round 16 PR 3: every force-line action is the grown-up's, with a reason; none is on the kid-safe list.
+VIDEO_ACTIONS.forEach(n =>
+  ok(gatedNames.includes(n) && !gate.UNGATED_ACTIONS.includes(n) && typeof gate.GATE_REASON[n] === "string" && gate.GATE_REASON[n].length > 0,
+     n + " is gated and says what the grown-up is approving"));
 gatedNames.forEach(name => {
   gate.lockGate();
   resetGateState();
@@ -447,6 +455,40 @@ gatedNames.forEach(name => {
   ok(main.state.gateAsk !== null, `and ${name} asks for a grown-up`);
 });
 resetGateState();
+
+/* --- ROUND 16 PR 3: THE FORCE-LINE CHECK IS SHOWN ONLY --------------------
+   Unlocked, every video action runs — and her progress, steps, XP, prizes,
+   gate, sessions, split checks and backup snapshot are exactly as they were.
+   Clips live in their own store on the device (IndexedDB, absent here), never
+   in anything the backup or the cloud reads. */
+{
+  await unlockGrownup();
+  resetGateState();
+  const before = snapshot();
+  const lsDump = () => { const o = {}; for (const k of [...localStorage._keys()].sort()) o[k] = localStorage.getItem(k); return JSON.stringify(o); };
+  const lsBefore = lsDump();
+  for (const n of VIDEO_ACTIONS) {
+    let threw = null;
+    try { await main.actions[n](ARG[n]); } catch (e) { threw = e; }
+    ok(!threw, n + " runs unlocked without throwing" + (threw ? ": " + threw.message : ""));
+    ok(main.state.gateAsk === null, n + " needed no second PIN once unlocked");
+  }
+  ok(snapshot() === before, "after every video action, her progress, steps, prizes, gate and sessions are unchanged");
+  ok(lsDump() === lsBefore, "and not one stored key changed — her XP, settings and everything the backup reads included");
+  gate.lockGate(); resetGateState();
+
+  // "🎥 Record or choose clip" is ONE file input: the iPad's own sheet offers
+  // Take Video or Photo Library. Its change goes through dispatch like any tap,
+  // and the File rides along so the grown-up who unlocks opens the clip chosen.
+  const file = new File(["clip"], "IMG_0043.MOV", { type: "video/quicktime" });
+  const t = inputTarget("videoClip", "C:\\fakepath\\IMG_0043.MOV", [file]);
+  t.dataset = { input: "videoClip", key: "b" };
+  fireEvent("change", t);
+  ok(main.state.gateAsk === "openClip" && main.state.gatePayload && main.state.gatePayload.file === file && main.state.gatePayload.panel === "b",
+     "choosing a clip while locked asks for the PIN and keeps the chosen clip for panel B");
+  ok(t.value === "", "and the input is cleared, so the same clip can be chosen again");
+  resetGateState();
+}
 
 /* --- ROUND 16: STATION STEPS — she asks, a grown-up answers --------------
    Her picks and her ask need nobody; setting a step, Approve and Not yet ask

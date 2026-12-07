@@ -479,3 +479,7 @@ Rev 8 (2026-12-07, rows RV-15 to RV-19 in the swim record): the week takes the u
 
 ## Round 2026-12-07 — Home plan round 16 (PR 2: weekly report by mail, shared core)
 Plan, decisions, problem · fix · proof table and the regression table live in the swim record (Swimming-Dryland-Timer WORKING_RECORD.md, "Home plan round 16 (PR 2)"). Same `core/` here on branch `claude/r16-report`; sw.js v34 → v35. Skate-only: the split-check key `skate_split_check_v1` (`js/sport.js`), `splitCheck` on Saturday (`js/data.js`). `core/test/report.mjs` 127 checks (a busy skate week 1,938 characters, 47 lines, warm-up kept one line per station).
+
+## Round 2026-12-07 — Home plan round 16 (PR 3: video and force-line check, shared core)
+Plan, decisions (Q1–Q7 ★), problem · fix · proof table and the regression table live in the swim record (Swimming-Dryland-Timer WORKING_RECORD.md, "Home plan round 16 (PR 3)"). Same `core/` here on branch `claude/r16-video`; sw.js v35 → v36. Skate-only: `FORCE_MOVES` in `js/data.js` (Drop landing, Half-Turn Jumps (180°), Lateral lunge, Single-leg balance, Airplane (Single-Leg Hip Hinge), Pogo hops, with the prototype's Freeze-on tips). The reading is shown only; the valgus gate stays off (R3 A). Pose fixture: left 4° in, right 74° out (same as swim).
+Deviation audit follow-ups F1–F4 (approved 2026-12-07): Other clip chip label, fixture in / out on both knees, file-input test in interaction.mjs, Share on saved rows. Same `core/`; rows and proof in the swim record.

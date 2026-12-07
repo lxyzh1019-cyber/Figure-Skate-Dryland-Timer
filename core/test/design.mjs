@@ -847,6 +847,41 @@ ok(tags(drawP("roomy").html).filter(t => t.tag === "button" && t.action === "red
   }
 }
 
+/* Round 16 PR 3: the force-line card on the Form check tab — the move chips,
+   the saved-clip rows and both clip panels meet the grown-up floor (48px,
+   15px buttons; 16px text fields). The panels are built once from panelHtml()
+   and kept across redraws, so their markup is scanned from that template. */
+{
+  const V = await import(new URL("../video.js", import.meta.url).href);
+  V.flState.list = [{ id: "c1", name: "Drop landing · Mon 7 Dec", iso: "2026-12-07", size: 12 * 1024 * 1024, hasPoints: true }];
+  for (const wide of [true, false]) {
+    const fc = gscreen.grownupScreen({ ...gvm.buildGrownupVM({ gsScope: "week", grownupTab: "formcheck", isWide: wide }), grownupUnlocked: true });
+    const chips = tags(fc).filter(t => t.tag === "button" && t.action === "videoMove");
+    ok(chips.length === 7 && chips.every(t => pxOf(t.style, "min-height") >= ADULT_TAP_MIN && pxOf(t.style, "font-size") >= 15),
+       "grownup force-line " + (wide ? "wide" : "narrow") + ": seven move buttons, 48px, 15px");
+    const rows = tags(fc).filter(t => t.tag === "button" && ["pickClip", "deleteClip"].includes(t.action));
+    ok(rows.length === 4 && rows.every(t => pxOf(t.style, "min-height") >= ADULT_TAP_MIN && pxOf(t.style, "font-size") >= 15),
+       "grownup force-line: a saved clip's Open in A, Open in B, Share and Delete are 48px, 15px (" + rows.length + ")");
+    clean("grownup force-line " + (wide ? "wide" : "narrow"), fc, { kid: false });
+  }
+  V.flState.list = [];
+  for (const id of ["a", "b"]) {
+    const ph = V.panelHtml(id);
+    const btns = tags(ph).filter(t => t.tag === "button");
+    ok(btns.length >= 9 && btns.every(t => pxOf(t.style, "min-height") >= ADULT_TAP_MIN && pxOf(t.style, "font-size") >= 15),
+       "force-line panel " + id + ": every button (play, ±1 frame, find, by hand, clear, save, look only, share) is 48px, 15px (" + btns.length + ")");
+    const file = tags(ph).filter(t => t.tag === "input" && /type="file"/.test(t.open));
+    ok(file.length === 1 && /accept="video\/\*"/.test(file[0].open) && /data-input="videoClip"/.test(file[0].open) && file[0].open.includes('data-key="' + id + '"'),
+       "force-line panel " + id + ": one file input for video — the iPad offers Take Video or Photo Library");
+    const range = tags(ph).filter(t => t.tag === "input" && /type="range"/.test(t.open));
+    ok(range.length === 1 && pxOf(range[0].style, "min-height") >= ADULT_TAP_MIN, "force-line panel " + id + ": the frame slider is 48px tall");
+    const name = tags(ph).filter(t => t.tag === "input" && /type="text"/.test(t.open));
+    ok(name.length === 1 && pxOf(name[0].style, "min-height") >= ADULT_TAP_MIN && pxOf(name[0].style, "font-size") >= 16,
+       "force-line panel " + id + ": the clip name field is 48px tall, 16px text");
+    clean("force-line panel " + id, ph, { kid: false });
+  }
+}
+
 /* Round 16, decision 1A: the Independence Ladder rates the main set's seven
    stations as the plan names them, not the old plan's moves — and the form
    check's "key move" boost finds the move of each station again. */

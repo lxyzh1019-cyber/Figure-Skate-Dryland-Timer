@@ -79,4 +79,44 @@ const tag = imgWithFallbacks(["a.webp", "a.png"], 'alt=""');
 ok(/^<img src="a\.webp" data-fallback="a\.png" onerror="/.test(tag) && /alt=""/.test(tag), "the fallback chain rides on the element: " + tag.slice(0, 60));
 ok(/this\.style\.display='none'/.test(tag), "and a picture nobody has hides its slot, as before");
 ok(imgWithFallbacks([], "") === "", "no sources, no tag");
+/* THE POSE MODEL STAYS THROUGH A RELEASE (round 16 PR 3). The force-line
+   check's model and wasm are about 25 MB. They are NOT in the shell — a girl who
+   never opens the Grown-up Zone's video check never downloads them — and once a
+   grown-up has fetched them they live in their own cache, which a new release
+   does not delete (every release would otherwise download 25 MB again). The two
+   small modules that drive them ARE in the shell, so the check opens offline. */
+ok(coreShell.includes("./core/video.js") && coreShell.includes("./core/pose-worker.js"), "video.js and pose-worker.js are precached");
+ok(![...coreShell, ...appShell].some(f => /vendor\//.test(f)), "no vendor file (model, wasm) is precached");
+{
+  const vm = await import("node:vm");
+  const run = () => {
+    const handlers = {}, store = new Map();
+    const open = async k => { if (!store.has(k)) store.set(k, new Map()); const m = store.get(k);
+      return { add: async () => {}, put: async (req, res) => { m.set(req.url || req, res); }, match: async req => m.get(req.url || req) }; };
+    const caches = { keys: async () => [...store.keys()], delete: async k => store.delete(k), open,
+      match: async req => { for (const m of store.values()) { const r = m.get(req.url || req); if (r) return r; } return undefined; } };
+    const self = { SW_APP: { cachePrefix: "app-", version: "v40", shell: [] }, location: { origin: "https://x.test" },
+      addEventListener: (t, f) => { handlers[t] = f; }, skipWaiting: async () => {}, clients: { claim: async () => {} } };
+    const fetch = async req => ({ ok: true, type: "basic", url: req.url, clone() { return this; } });
+    vm.runInContext(coreSrc, vm.createContext({ self, caches, fetch, URL, console, Request: class { constructor(u) { this.url = u; } } }));
+    return { handlers, store, open };
+  };
+  const w = run();
+  ok(/const POSE_CACHE = CACHE_PREFIX \+ "pose-1\.3\.0"/.test(coreSrc), "the pose cache is named for the model release: <prefix>pose-1.3.0");
+  for (const k of ["app-v39", "app-v40", "app-pose-1.3.0", "app-pose-1.2.0", "other-v1"]) await w.open(k);
+  let p = null;
+  w.handlers.activate({ waitUntil: x => { p = x; } });
+  await p;
+  const kept = [...w.store.keys()].sort().join(",");
+  ok(kept === "app-pose-1.3.0,app-v40,other-v1", "a new release keeps the pose cache, drops the old release and an old pose cache: " + kept);
+  const get = async url => { let r = null; w.handlers.fetch({ request: { method: "GET", url, mode: "cors" }, respondWith: x => { r = x; } }); return r; };
+  await get("https://x.test/app/core/vendor/mediapipe/pose_landmarker_full.task");
+  ok(w.store.get("app-pose-1.3.0").has("https://x.test/app/core/vendor/mediapipe/pose_landmarker_full.task")
+     && !w.store.get("app-v40").has("https://x.test/app/core/vendor/mediapipe/pose_landmarker_full.task"),
+     "a model file fetched once is stored in the pose cache, not the release cache");
+  await get("https://x.test/app/core/video.js");
+  ok(w.store.get("app-v40").has("https://x.test/app/core/video.js") && !w.store.get("app-pose-1.3.0").has("https://x.test/app/core/video.js"),
+     "the app's own files still go to the release cache");
+}
+
 console.log("✓ offline shell passed (" + passed + " assertions)");
