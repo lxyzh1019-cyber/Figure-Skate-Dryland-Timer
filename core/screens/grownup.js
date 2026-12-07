@@ -155,6 +155,53 @@ function stillTightCard(a, scopeLabel) {
     </div>`);
 }
 
+/* The grown-up's inputs: 48px tall, 16px text (iPad Safari zooms into less). */
+const GU_INPUT = "min-height:48px;padding:10px 13px;border-radius:var(--radius-md);border:2px solid var(--hairline);font-size:16px;font-weight:800;color:var(--ink);background:var(--surface-2);box-sizing:border-box;font-family:var(--font-ui);";
+
+/* WEEKLY REPORT (round 16 PR 2, W1–W3, D2): the week's report as it will be
+   mailed, the parent email it goes to, and Email it. The text is stored data
+   (names, picks), so it is escaped like everything else here. */
+function weeklyReportCard(vm) {
+  const r = vm.report;
+  if (!r) return "";
+  return `<div data-weekly-report="1">${card(`
+      ${secTitle("Weekly report · " + esc(r.rangeLabel))}
+      <div style="font-size:13px;font-weight:700;color:var(--ink-soft);margin:4px 0 10px;line-height:1.4;">Monday to Sunday, from her saved records. On Monday it is last week's. Email it opens your mail app with the report written out.</div>
+      <div data-report-text="1" style="white-space:pre-wrap;font-family:var(--font-ui);font-size:14px;font-weight:700;color:var(--ink);line-height:1.45;background:var(--surface-2);border-radius:var(--radius-md);padding:12px 14px;max-height:420px;overflow-y:auto;">${esc(r.text)}</div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;">
+        <label style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:4px;">
+          <span style="font-size:13px;font-weight:900;color:var(--ink-soft);text-transform:uppercase;letter-spacing:var(--ls-label);">Parent email</span>
+          <input type="email" inputmode="email" autocomplete="email" value="${esc(r.email)}" placeholder="name@example.com" data-input="parentEmail" style="width:100%;${GU_INPUT}">
+        </label>
+        <button type="button" data-action="saveParentEmail" style="align-self:flex-end;${kidButton("neutral", { minH: 48, px: 15 })}padding:0 18px;">Save email</button>
+      </div>
+      ${r.emailNote ? `<div role="status" style="font-size:13px;font-weight:800;margin-top:6px;color:${r.emailNoteOk ? "var(--mint-ink)" : "var(--stop-ink)"};">${esc(r.emailNote)}</div>` : ""}
+      <button type="button" data-action="emailReport" style="margin-top:12px;${kidButton("primary", { minH: 48, px: 15 })}padding:0 20px;">✉️ Email it${r.email ? " to " + esc(r.email) : ""}</button>`)}</div>`;
+}
+
+/* SPLIT CHECK (round 16 PR 2, D3): on Saturday a grown-up measures the splits
+   after the stretch — cm from the hips to the floor. Inputs follow the PR
+   board: data-input / data-key, read back by the Save action. */
+function splitCheckCard(c) {
+  const sc = c.splitCheck || {};
+  const field = (key, label) => `
+        <label style="display:flex;flex-direction:column;gap:4px;flex:1;min-width:110px;">
+          <span style="font-size:13px;font-weight:900;color:var(--ink-soft);text-transform:uppercase;letter-spacing:var(--ls-label);">${label}</span>
+          <input type="number" inputmode="decimal" min="0" step="0.5" placeholder="cm" data-input="split" data-key="${key}" style="width:100%;${GU_INPUT}">
+        </label>`;
+  return card(`
+      ${secTitle("Split check")}
+      <div style="font-size:13px;font-weight:700;color:var(--ink-soft);margin:4px 0 12px;line-height:1.4;">Saturday, after the morning stretch: cm from the hips to the floor. Leave a split blank if it was not measured.</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        ${field("left", "Left front")}${field("right", "Right front")}${field("middle", "Middle")}
+      </div>
+      <button type="button" data-action="saveSplitCheck" style="margin-top:12px;${kidButton("primary", { minH: 48, px: 15 })}padding:0 20px;">Save split check</button>
+      <div style="display:flex;flex-direction:column;gap:4px;margin-top:12px;font-size:14px;font-weight:800;color:var(--ink);" data-split-history="1">
+        ${sc.lastLine ? `<span>Last: ${esc(sc.lastLine)}</span>` : `<span style="color:var(--ink-soft);">No split check yet.</span>`}
+        ${sc.prevLine ? `<span style="color:var(--ink-soft);">Before: ${esc(sc.prevLine)}</span>` : ""}
+      </div>`);
+}
+
 function overviewTab(vm) {
   const a = vm.analytics;
   return `
@@ -189,6 +236,7 @@ function overviewTab(vm) {
       </div>
     </div>
     ${readinessCard(a, vm.scopeLabel, false)}
+    ${weeklyReportCard(vm)}
     <div style="background:var(--aqua-wash);border-radius:var(--radius-xl);padding:16px 18px;display:flex;gap:12px;align-items:flex-start;">
       <span style="font-size:22px;flex-shrink:0;">🧑‍🏫</span>
       <div>
@@ -793,6 +841,7 @@ function coachingTab(vm) {
             </div>` : ""}
           </div>`).join("")}
       </div>`)}
+    ${splitCheckCard(c)}
     ${card(`
       ${secTitle("PR board · Week " + c.trackerWeek + " of 4")}
       <div style="font-size:13px;color:var(--ink-soft);margin:4px 0 12px;line-height:1.3;">Each day's PR sentinel, tracked over a 4-week window. Enter this week's best.</div>

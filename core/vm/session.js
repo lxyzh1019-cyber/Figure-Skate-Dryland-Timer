@@ -8,8 +8,8 @@ import { exAtRound } from "../plan.js";
 import { DAYS, CHEERS, INTENT_WORDS, MICRO_LOOP, BREATH_REHEARSAL, BLOCK_META, BLOCK_LABEL, SESSION_QUIZ,
          TRAINING_QS, REFLECT_WELL, REFLECT_NEXT, exWork, doseLines, videoSearchUrl, STEPS } from "../data.js";
 import { SKILL_BLOCK, COPY } from "../sport.js";
-import { fmtMMSS, exercisePhotoUrl, photoSources, plural, kidButton, markedAnswer } from "../util.js";
-import { loadSessions, loadQuiz, quizQuestionKey, settings, loadStationSteps, STEP_MAX } from "../store.js";
+import { fmtMMSS, exercisePhotoUrl, photoSources, plural, kidButton, markedAnswer, reportWeek, todayISODate } from "../util.js";
+import { loadSessions, loadQuiz, quizQuestionKey, settings, loadStationSteps, STEP_MAX, reportSentFor } from "../store.js";
 import { deriveSessionOutcome, outcomeOf, OUTCOME_VERSION, STREAK_WORK_FRACTION, paceBand,
          dayRecordFor,
          roundHistoryByMove, roundStatusOf, shortRoundsFrom,
@@ -997,8 +997,20 @@ export function buildSessionVM(state) {
                                         : COPY.sessionQuizIntro,
     quizFeedback,
     quizFeedbackColor: quizCorrect ? "var(--mint-ink)" : "var(--coral)",
-    stepAsk: stepAskView(state, explore, completionState)
+    stepAsk: stepAskView(state, explore, completionState),
+    reportSend: reportSendView(state, explore)
   };
+}
+
+/* "📬 SEND THIS WEEK'S REPORT TO A GROWN-UP" on Sunday's recovery finish
+   screen (round 16 PR 2, D1). Only after a saved Sunday recovery — never a
+   look-around, a training day or a failed save. Once she has sent this week's
+   report the button is gone; right after her tap it reads "Mail opened". */
+function reportSendView(state, explore) {
+  if (explore || sess.explore || sess.practice || !sess.spa || !sess.savedEntry) return null;
+  const week = reportWeek(todayISODate()).from;
+  if (!reportSentFor(week)) return { sent: false };
+  return state && state.reportMailOpened === week ? { sent: true } : null;
 }
 
 /* "WHICH MOVES ARE YOU READY TO STEP UP?" (round 16).

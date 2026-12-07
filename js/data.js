@@ -561,6 +561,8 @@ export const DAYS = {
       main: [CALF, C.front, C.twist, C.hip, C.back, PHYSIO] }
   }),
   saturday: DAY({
+    // Round 16 PR 2 (D3): a grown-up measures the splits after the morning stretch.
+    splitCheck: true,
     title: "Jumps + Pull-Ups + Core", subtitle: "AM · NO ice", badge: "SAT",
     theme: "Jumps + Pull-Ups + Core", tag: "POWER + CORE",
     mantra: "I am SHARP. I am STRONG. I can SKATE THIS.", iceLoad: "none",

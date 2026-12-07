@@ -6,7 +6,7 @@
 
 import { DAYS, WEEK_ORDER, DAY_SHORT, DAY_LONG, LADDER, RANK_LORE, BLOCK_META, BLOCK_LABEL, levelCost, fmtXp, overloadWeek, doseLines } from "../data.js";
 import { SKILL_BLOCK, ATHLETE_DEFAULT, COPY, EMOJI } from "../sport.js";
-import { settings, loadSessions, loadJourney, levelFromXp, morningPays } from "../store.js";
+import { settings, loadSessions, loadJourney, levelFromXp, morningPays, reportSentFor, sundayRecoveryDone } from "../store.js";
 /* STREAK_WORK_FRACTION is imported, not re-typed. This file used to carry a
    bare 0.75 beside the bar it was describing — the same class of mistake as
    the XP formula it once kept its own copy of, which is why the card and the
@@ -19,7 +19,7 @@ import { settings, loadSessions, loadJourney, levelFromXp, morningPays } from ".
    could read done, partly done, +450 and 🔥0 on one screen. Nothing here may
    re-derive completion, rounds, minutes, XP or the streak from a session row. */
 import { dayRecords, scheduleStreak, STREAK_WORK_FRACTION, moveReviewLegend } from "../outcome.js";
-import { edmontonDayKey, edmontonWeekDates, edmontonWeekISODates, todayISODate, plural, kidButton } from "../util.js";
+import { edmontonDayKey, edmontonWeekDates, edmontonWeekISODates, todayISODate, plural, kidButton, reportWeek } from "../util.js";
 import { assembleCircuits, estimateSessionSecs, planResume, dayPlanState, morningCircuits, circuitsForParts } from "../engine.js";
 import { workoutDate } from "../outcome.js";
 import { MORNING_RULES } from "../data.js";
@@ -296,7 +296,9 @@ export function partsView({ dayKey, todayIso, sessions, careRec, light, trainedT
   const stretchCs = morningCircuits();
   const items = [
     { key: "stretch", label: "Stretch", icon: "🧘", mins: minsOf(stretchCs), done: stretchDone,
-      action: "startMorning", arg: "", closed: false },
+      action: "startMorning", arg: "", closed: false,
+      // Round 16 PR 2 (D3): Saturday's stretch ends with a grown-up measuring her splits.
+      note: (DAYS[dayKey] || {}).splitCheck ? "Split check today — a grown-up measures" : "" },
     { key: "warmup", label: "Warm-up", icon: "🔥", mins: minsOf(circuitsForParts(circuits, ["warmup"])),
       done: care ? !!careRec.careComplete : blockDone("warmup"), action: "goPart", arg: "warmup", closed: false },
     { key: "main", label: "Main set", icon: "💪", mins: minsOf(circuitsForParts(circuits, ["main"])),
@@ -317,6 +319,18 @@ export function partsView({ dayKey, todayIso, sessions, careRec, light, trainedT
     // ("Look at the moves"), and a stretch left over has its own small Start.
     allAction: !care && open.some(i => i.key !== "stretch") ? "goChain" : ""
   };
+}
+
+/* HER "SEND THIS WEEK'S REPORT" BUTTON ON TODAY (round 16 PR 2, D1).
+   Sunday: once Sunday's recovery is saved, for the rest of the day. Monday:
+   all day, when no Sunday recovery was done the day before. Gone once she
+   has sent that report week (the mark is per week, keyed by its Monday). */
+const shiftDay = (iso, n) => { const t = new Date(iso + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+function reportSendToday(todayKey, todayIso) {
+  if (todayKey !== "sunday" && todayKey !== "monday") return null;
+  if (reportSentFor(reportWeek(todayIso).from)) return null;
+  const show = todayKey === "sunday" ? sundayRecoveryDone(todayIso) : !sundayRecoveryDone(shiftDay(todayIso, -1));
+  return show ? { label: "📬 Send this week's report to a grown-up" } : null;
 }
 
 export function buildTodayVM(state) {
@@ -876,6 +890,7 @@ export function buildTodayVM(state) {
   return {
     tightColumn: !!state.tightColumn,
     blocksOpen: !!state.blocksOpen,
+    reportSend: reportSendToday(todayKey, todayIso),
     athleteName: settings.athleteName || ATHLETE_DEFAULT,
     dateLine, statChips, journey, blocks, reviewLegend, week, legend, dayView,
     gearLabel, focusCue, coachIconBtnStyle, practiceLinkLabel, practiceHintLine, practiceBtnStyle,

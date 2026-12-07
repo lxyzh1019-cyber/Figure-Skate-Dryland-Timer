@@ -6,8 +6,8 @@
    delegated click listener below.
    ============================================================ */
 
-import { migrate, settings, updateSettings, saveReadiness, addXp, patchSession, pendingDrawCount, saveOpenDraw, onStorageError, payQuizQuestion, quizQuestionKey, REDEEM_UNDO_MS, migratePrizeAmnesty } from "./store.js";
-import { edmontonDayKey, escapeHtml, kidButton } from "./util.js";
+import { migrate, settings, updateSettings, saveReadiness, appendReadinessLog, addXp, patchSession, pendingDrawCount, saveOpenDraw, onStorageError, payQuizQuestion, quizQuestionKey, REDEEM_UNDO_MS, migratePrizeAmnesty } from "./store.js";
+import { edmontonDayKey, escapeHtml, kidButton, todayISODate } from "./util.js";
 import { APP_NAME, ATHLETE_DEFAULT, COPY } from "./sport.js";
 import { DAYS } from "./data.js";
 import { heldLightToday } from "./engine.js";
@@ -25,7 +25,7 @@ import { sessionScreen, updateSessionTick } from "./screens/session.js";
 import { buildQuizDeck, answerQuizDeck, finishQuizDeck, quizDeckHtml, newPrizeDraw, claimPrize, prizeDrawHtml } from "./screens/overlays.js";
 import { buildProgressVM, toggleRedeem } from "./vm/progress.js";
 import { progressScreen } from "./screens/progress.js";
-import { buildGrownupVM, exportCsv } from "./vm/grownup.js";
+import { buildGrownupVM, exportCsv, weeklyReport } from "./vm/grownup.js";
 import { grownupScreen } from "./screens/grownup.js";
 import { requireGrownup, answerPin, choosePin, allowPinChoice, clearPinChoice,
          pinRefusalReason, gateMode, lockGate, gateUnlocked, unlockByPasskey,
@@ -34,6 +34,7 @@ import { requireGrownup, answerPin, choosePin, allowPinChoice, clearPinChoice,
 import { passkeySupported, hasPasskey, enrollPasskey, verifyPasskey, forgetPasskey } from "./passkey.js";
 import { loadSessions, loadDayProgress } from "./store.js";
 import { setStationStep as storeSetStationStep, askStepUp, answerStepUp } from "./store.js";
+import { saveSplitCheck as storeSaveSplitCheck, markReportSent } from "./store.js";
 import { loadGate, saveGate, loadLadderRungs, saveLadderRungs, loadTracker, saveTracker, getCurrentTrackerWeek, setEngagementPick, switchProfile, addProfile, renameProfile, activeProfileId, LS_SESSIONS, recordFormVerdict, repairPrizeWallet, redeemedPrizesForReview, restorePrize } from "./store.js";
 
 export const state = {
@@ -64,6 +65,8 @@ export const state = {
   detailEx: null,
   moveReviewOpen: false,        // the finish screen's "See every move" list
   stepAsk: { picked: [], sent: false },   // the finish screen's "ready to step up?" picks (not saved until sent)
+  reportMailOpened: null,       // round 16 PR 2: the report week (Monday ISO) she just sent from this finish screen
+  parentEmailNote: "", parentEmailNoteOk: false,   // result line under the parent email (Grown-up › Overview)
   pendingParts: null,           // which training parts the next GO runs (null = all that is left)
   chain: false,                 // "All together": the stretch's finish screen offers "Keep going"
   blocksOpen: false,            // phone Today: the day card's blocks, folded until she opens them (not saved)
@@ -304,6 +307,14 @@ function paint() {
    to RAW without a thought about authorization gets you a GATED action, because
    deny-by-default is applied here rather than remembered per action. */
 const RAW = {};
+
+/* THE ONE PLACE A URL IS OPENED (round 16 PR 2): the weekly report's mailto.
+   An object, so a test can put its own openUrl in and capture the URL. */
+export const opener = {
+  openUrl(url) {
+    if (typeof window !== "undefined" && window.location) window.location.href = url;
+  }
+};
 
 /* Actions whose answer depends on the ARGUMENT, not just the name. A rule here
    is the WHOLE answer for that action — none of them appears in
@@ -604,7 +615,7 @@ Object.assign(RAW, {
   rExit() { state.readiness = null; render(); },
   rResultCta(arg) {
     const r = state.readiness;
-    if (arg === "back") { state.readiness = null; render(); return; }
+    if (arg === "back") { logStopCheck(r); state.readiness = null; render(); return; }
     // Re-checking goes back through dispatch, so the severity-3 rule applies
     // however the retry was reached.
     if (arg === "retry") { dispatch("rRetryCheck"); return; }
@@ -639,7 +650,7 @@ Object.assign(RAW, {
   },
   rResultSecondary(arg) {
     if (arg === "retry") dispatch("rRetryCheck");
-    else { state.readiness = null; render(); }
+    else { if (arg === "back") logStopCheck(state.readiness); state.readiness = null; render(); }
   },
   rRetryCheck() {
     if (!state.readiness) return;
@@ -670,6 +681,16 @@ Object.assign(RAW, {
     if (a.sent || !a.picked.length) return;
     askStepUp(a.picked);
     a.sent = true;
+    render();
+  },
+  /* "📬 Send this week's report to a grown-up" (round 16 PR 2, D1) — hers, no
+     PIN: it opens her mail app with the week's report and marks the week
+     sent, which hides the button for that week. */
+  sendWeeklyReport() {
+    const rep = weeklyReport(todayISODate());
+    opener.openUrl(rep.mailto);
+    markReportSent(rep.range.from);
+    state.reportMailOpened = rep.range.from;
     render();
   },
   toggleRail() { state.railOpen = state.railOpen === false; render(); },
@@ -995,6 +1016,39 @@ Object.assign(RAW, {
   },
   approveStepUp(arg) { if (arg) answerStepUp(arg, true); render(); },
   declineStepUp(arg) { if (arg) answerStepUp(arg, false); render(); },
+  /* Round 16 PR 2 — the weekly report's grown-up controls, all behind the PIN.
+     Email it opens the same mailto as her button. */
+  emailReport() { opener.openUrl(weeklyReport(todayISODate()).mailto); },
+  /* The parent email (D2): a simple x@y.z address; empty clears it. Read from
+     the field unless a value is handed in. */
+  saveParentEmail(arg) {
+    const inp = arg == null ? root.querySelector('[data-input="parentEmail"]') : null;
+    const v = String(arg != null ? arg : (inp && inp.value) || "").trim();
+    if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) {
+      state.parentEmailNote = "That doesn't look like an email address — nothing was changed.";
+      state.parentEmailNoteOk = false;
+      render();
+      return;
+    }
+    updateSettings({ parentEmail: v });
+    state.parentEmailNote = v ? "Saved — the report goes to " + v + "." : "Cleared — Email it leaves the To for you to fill.";
+    state.parentEmailNoteOk = true;
+    render();
+  },
+  /* The split check (D3): left | right | middle in cm, today's entry. Read
+     from the three fields (the PR board's pattern) unless handed in. */
+  saveSplitCheck(arg) {
+    let vals;
+    if (arg != null) {
+      const [left, right, middle] = String(arg).split("|");
+      vals = { left, right, middle };
+    } else {
+      vals = {};
+      root.querySelectorAll('[data-input="split"]').forEach(inp => { vals[inp.dataset.key] = inp.value; });
+    }
+    storeSaveSplitCheck(vals);
+    render();
+  },
   setLadderRung(arg) {
     const [name, lvl] = arg.split("|");
     const rungs = loadLadderRungs();
@@ -1056,6 +1110,20 @@ Object.assign(RAW, {
   }
 });
 
+/* A BODY CHECK THAT ENDS ON "STOP — BACK TO TODAY" IS KEPT (round 16 PR 2, D5).
+   The check that told her to stop is the one a grown-up most needs to see, and
+   it used to vanish with the screen. It goes into the readiness LOG only,
+   marked as a stop: not saveReadiness (the latest check decides the next
+   session's light, and a stop ran nothing), not the cloud publish, and never
+   for a look-around's check. A stop is the Body Check's own severity-3/4
+   result; "Back to Today" from a day already finished is not one. */
+function logStopCheck(r) {
+  if (!r || r.practice || r.resultSource !== "bodycheck" || !(Number(r.severity) >= 3)) return;
+  appendReadinessLog({ answers: r.answers, zoneSev: r.zoneSev, severity: r.severity,
+    suggestedLight: r.suggestedLight || r.light || null, light: null,
+    resultSource: r.resultSource, overridden: false, ended: "stop" });
+}
+
 /* Back to Today from any session screen, with the engine reset first. */
 function leaveSession({ keepDay = false } = {}) {
   engine.exitSession();
@@ -1105,6 +1173,7 @@ function launchSession(pending) {
   // Every session's finish screen opens with "See every move" folded.
   state.moveReviewOpen = false;
   state.stepAsk = { picked: [], sent: false };
+  state.reportMailOpened = null;
   state.inSession = true;
   render();
   /* Kept, because "start over" has to WAIT for this run to unwind before it
