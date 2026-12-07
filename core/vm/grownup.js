@@ -101,7 +101,8 @@ const alertRow = (tone) => "display:flex;align-items:flex-start;gap:10px;padding
         minutes; a care day (Sunday's recovery) by its moves.
      3. Exercises: one line per station or move, done · partial · missed.
         Missed = ⏭ rows + rows a started session expected (its saved
-        expectedByRound) but never reached. Timed moves: best and average
+        expectedByRound; for the warm-up, expectedWork less the main ask)
+        but never reached. Timed moves: best and average
         actual seconds of the plan; counted moves: reps counted of planned.
      4. Steps: the step log (D4).          5. Split check (D3).
      6. Body Check and pain: non-green and stop checks (D5), pain stops.
@@ -109,8 +110,8 @@ const alertRow = (tone) => "display:flex;align-items:flex-start;gap:10px;padding
    W3: at most REPORT_MAX_CHARS characters and REPORT_MAX_LINES lines. A week
    that would run over shows the warm-up as one total line.
    ============================================================ */
-export const REPORT_MAX_CHARS = 1500;
-export const REPORT_MAX_LINES = 40;
+export const REPORT_MAX_CHARS = 2000;
+export const REPORT_MAX_LINES = 50;
 const CORE_STATION_LABEL = { front: "Front", sideplank: "Side", twist: "Twist", hip: "Hip", back: "Back" };
 const CORE_STATION_ORDER = Object.keys(CORE_STATION_LABEL);
 const REPORT_DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -146,7 +147,7 @@ export function weeklyReport(todayIso = todayISODate()) {
 
   /* 3. Exercises — one group per station (or per move with no station). */
   const groups = new Map();
-  let unnamed = 0;
+  let unnamed = 0, warmUnreached = 0;
   const groupKey = row => (row.block === "main" ? "m|" : "w|") + (row.station ? "s|" + row.station : "n|" + row.name);
   const groupFor = row => {
     const k = groupKey(row);
@@ -197,6 +198,14 @@ export function weeklyReport(todayIso = todayISODate()) {
         .slice(0, missing).forEach(([, v]) => { groupFor(v.row).missed++; missing--; });
       unnamed += missing;
     });
+    /* Warm-up moves she never reached: the day's saved ask (expectedWork, the
+       warm-up and main set together) minus what the main rounds asked for,
+       minus every warm-up row the day holds (⏭ rows are already counted). */
+    const mainAsk = Object.values(r.expectedByRound || {}).reduce((a, n) => a + (Number(n) || 0), 0);
+    if (Number.isFinite(r.expectedWork)) {
+      const warmRows = rows.filter(x => x.block !== "main").length;
+      warmUnreached += Math.max(0, r.expectedWork - mainAsk - warmRows);
+    }
   });
   const groupLine = g => {
     let label = g.label;
@@ -214,8 +223,9 @@ export function weeklyReport(todayIso = todayISODate()) {
   const mainLines = ordered.filter(g => !g.warm).map(groupLine);
   const warmGroups = ordered.filter(g => g.warm);
   const warmLines = warmGroups.map(groupLine);
-  const warmTotal = warmGroups.length ? ["Warm-up: " + ["done", "partial", "missed"]
-    .map(f => warmGroups.reduce((a, g) => a + g[f], 0)).join(" · ")] : [];
+  const warmTotal = (warmGroups.length || warmUnreached) ? ["Warm-up: " + ["done", "partial", "missed"]
+    .map(f => warmGroups.reduce((a, g) => a + g[f], 0) + (f === "missed" ? warmUnreached : 0)).join(" · ")] : [];
+  const warmUnreachedLine = warmUnreached ? ["Warm-up not reached: " + warmUnreached] : [];
   const unnamedLine = unnamed ? ["Not reached, move not named: " + unnamed] : [];
 
   /* 4. Steps — what moved, and what she asked for. */
@@ -271,7 +281,7 @@ export function weeklyReport(todayIso = todayISODate()) {
 
   const section = (head, body) => body.length ? [head + ":", ...body] : [head + ": none recorded"];
   const build = mergeWarm => {
-    const ex = mainLines.concat(mergeWarm ? warmTotal : warmLines, unnamedLine);
+    const ex = mainLines.concat(mergeWarm ? warmTotal : warmLines.concat(warmUnreachedLine), unnamedLine);
     return [subject, "Morning stretches: " + stretchDays.size + " of 6"]
       .concat(section("Sessions", sessionLines))
       .concat(ex.length ? ["Exercises (done · partial · missed):", ...ex] : ["Exercises: none recorded"])

@@ -385,7 +385,7 @@ function reportSendCard(rs) {
   return `
     <div style="display:flex;flex-direction:column;align-items:center;gap:8px;background:var(--surface);border-radius:var(--radius-lg);padding:16px 20px;box-shadow:var(--shadow-soft);max-width:600px;width:100%;box-sizing:border-box;" data-report-send="1">
       ${rs.sent
-        ? `<div role="status" style="font-size:15px;font-weight:900;color:var(--mint-ink);">📬 Mail opened — press Send in your mail app ✓</div>`
+        ? `<div role="status" style="font-size:15px;font-weight:900;color:var(--mint-ink);">📬 Mail opened — tap Send in your mail app ✓</div>`
         : `<div style="font-size:14px;font-weight:800;color:var(--ink-soft);line-height:1.4;text-align:center;">Your week is done! A grown-up would love to see it.</div>
       <button type="button" data-action="sendWeeklyReport" style="${kidButton("primary")}padding:0 22px;">📬 Send this week's report to a grown-up</button>`}
     </div>`;

@@ -272,10 +272,19 @@ const tal = tallies(W.mon, W.sun);
 const exHead = L.indexOf("Exercises (done · partial · missed):");
 ok(exHead > 0, "the exercises header names the three counts" + show);
 const merged = L.some(l => /^Warm-up: \d+ · \d+ · \d+$/.test(l));
-ok(merged, "a week this full merges the warm-up into one line (W3)" + show);
 const sum = (pred, f) => [...tal.values()].filter(pred).reduce((a, t) => a + t[f], 0);
-ok(L.includes("Warm-up: " + sum(t => t.warm, "done") + " · " + sum(t => t.warm, "partial") + " · " + sum(t => t.warm, "missed")),
-   "the warm-up total equals the seeded warm-up rows");
+// Warm-up rows she never reached (the day's saved ask less the main ask) are missed too (D6).
+const warmGone = plan.filter(p => p.date >= W.mon && p.date <= W.sun && p.fate === "unreached" && !p.main).length;
+if (merged) {
+  ok(L.includes("Warm-up: " + sum(t => t.warm, "done") + " · " + sum(t => t.warm, "partial") + " · " + (sum(t => t.warm, "missed") + warmGone)),
+     "the warm-up total equals the seeded warm-up rows, not-reached included" + show);
+} else {
+  for (const t of tal.values()) if (t.warm)
+    ok(L.includes(t.label + ": " + t.done + " · " + t.partial + " · " + t.missed) || L.some(l => l.startsWith(t.label + ": " + t.done + " · " + t.partial + " · " + t.missed + ",")),
+       "warm-up line for " + t.label + show);
+  ok(warmGone ? L.includes("Warm-up not reached: " + warmGone) : !L.some(l => l.startsWith("Warm-up not reached")),
+     "warm-up moves not reached: " + warmGone + show);
+}
 const seedRows = plan.filter(p => p.date >= W.mon && p.date <= W.sun && !isWarm(p.row.block));
 for (const [k, t] of tal) {
   if (t.warm) continue;
@@ -352,6 +361,17 @@ ok(L.includes("Next time: Slow down"), "the next-time picks");
      "moves she never reached and the record never named are a total (" + want + "): " + lines(t).find(l => /^Not reached/.test(l)));
 }
 
+/* ---- warm-up moves she never reached (D6: missed = ⏭ + not reached) ---- */
+{
+  localStorage.clear(); store.migrate();
+  // She stops at the first warm-up move of round 2: the rest of the warm-up and the whole main set are never written.
+  training("tuesday", "2026-10-13", "green", { fate: r => r.block !== "main" && r.round === 2 ? "stop" : "done" });
+  const t = gvm.weeklyReport("2026-10-14").text;
+  const want = plan.filter(p => p.date === "2026-10-13" && p.fate === "unreached" && !p.main).length;
+  ok(want > 0 && lines(t).includes("Warm-up not reached: " + want),
+     "warm-up moves she never reached are counted (" + want + "): " + lines(t).find(l => /^Warm-up not reached/.test(l)));
+}
+
 /* =========================================================================
    4. THE MAILTO — RFC 6068: encoded address, subject and body; CRLF lines.
    ========================================================================= */
@@ -371,7 +391,8 @@ training("monday", W.mon, "green", { mood: "great" });
 }
 
 /* =========================================================================
-   5. A FULL, BUSY WEEK stays inside W3: ≤ 1,500 characters, ≤ 40 lines.
+   5. A FULL, BUSY WEEK stays inside W3: ≤ 2,000 characters, ≤ 50 lines
+      (the owner's limit, 2026-12-07: every W1 and D6 line kept).
    ========================================================================= */
 localStorage.clear(); store.migrate();
 store.updateSettings({ athleteName: "Robin" });
@@ -400,8 +421,15 @@ store.updateSettings({ athleteName: "Robin" });
   store.saveSplitCheck({ left: 21, right: 23, middle: 29 }, B[5]);
   const r = gvm.weeklyReport("2026-10-05");
   const n = lines(r.text).length;
-  ok(r.text.length <= 1500 && n <= 40, "a full, busy week: " + r.text.length + " characters, " + n + " lines (≤ 1,500 / ≤ 40)\n" + r.text);
-  ok(lines(r.text).some(l => /^Warm-up: /.test(l)), "with the warm-up merged into one line");
+  ok(gvm.REPORT_MAX_CHARS === 2000 && gvm.REPORT_MAX_LINES === 50, "the W3 limit is 2,000 characters and 50 lines");
+  ok(r.text.length <= 2000 && n <= 50, "a full, busy week: " + r.text.length + " characters, " + n + " lines (≤ 2,000 / ≤ 50)\n" + r.text);
+  // The warm-up is one total line only when its per-station lines would run past the limit (the plan's merge rule):
+  // swim's busy week needs it, skate's does not. Either way every main-set line stays.
+  const mergedBusy = lines(r.text).some(l => /^Warm-up: \d+ · \d+ · \d+$/.test(l));
+  const warmBusy = engine.assembleCircuits("monday", "green").find(c => c.block === "warmup").exercises.filter(e => e.station);
+  ok(mergedBusy || warmBusy.every(e => lines(r.text).some(l => l.startsWith(STEPS[e.station].label + ": "))),
+     "the warm-up is either one total line or one line per station" + "\n" + r.text);
+  console.log("  busy week warm-up: " + (mergedBusy ? "merged" : "one line per station"));
   ["Sessions:", "Exercises (done · partial · missed):", "Steps:", "Split check:", "Body Check and pain:", "Her answers:"].forEach(h =>
     ok(lines(r.text).includes(h), "and every section has content: " + h));
   console.log("  full-week report: " + r.text.length + " characters, " + n + " lines");
