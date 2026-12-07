@@ -677,6 +677,67 @@ ok(/CACHE_PREFIX/.test(swSrc) && /k\.startsWith\(CACHE_PREFIX\)/.test(swSrc),
   ok(data.SESSION_QUIZ.length >= 12,
     "the Coach's Quiz is big enough not to come round again within a fortnight");
 
+  /* ROUND 16 P10: EVERY MOVE OF THE WEEK CAN BE COACHED AND ASKED. The plan
+     gives every new move a cue, a watch-for, a fix and a transfer — the Quiz
+     Deck and the coach tip read them. The first build wrote them for the
+     warm-up and the main set only, so the stretch and the Sunday moves came
+     with a cue and nothing else. Asked of every move the week can run. */
+  {
+    const bare = store.movePool().filter(m => !m.cue || !m.watch || !m.fix || !m.transfer);
+    same(bare.length, 0, "P10: every move of the week has a cue, watch-for, fix and transfer" +
+      (bare.length ? " (missing: " + bare.map(m => m.name).join(", ") + ")" : ""));
+    // The grown-up Library card reads the move's own fields, not the kid
+    // wording the quiz prefers, so the plan's fields are asked of the move too.
+    const seenLib = {}, bareLib = [];
+    store.allPlanMoves().forEach(([, ex]) => {
+      if (seenLib[ex.name]) return; seenLib[ex.name] = true;
+      const miss = ["cue", "parentWatch", "redFlag", "transfer"].filter(k => !ex[k]);
+      if (miss.length) bareLib.push(ex.name + " (" + miss.join(", ") + ")");
+    });
+    same(bareLib.length, 0, "P10: and the Library card shows them for every move" +
+      (bareLib.length ? " (missing: " + bareLib.join("; ") + ")" : ""));
+    // ...and the Quiz Deck reaches them: with the stretch's front-split cue
+    // mastered, its fix card is one she can now be dealt.
+    const split = store.movePool().find(m => m.block === "morning" && /Front Split/.test(m.name));
+    ok(split, "P10: the stretch is in the quiz pool");
+    const qz = store.loadQuiz();
+    qz.qLedger = { [store.quizQuestionKey(split.name, "cue")]: { mastered: true } };
+    const open = store.unlockedBank(store.questionBank(data.MAX_LEVEL), qz);
+    ok(open.some(([t, k]) => t.name === split.name && k === "fix"),
+      "P10: a mastered stretch cue unlocks that move's fix question");
+  }
+
+  /* ROUND 16: THE QUIZ ASKS ABOUT THE WEEK SHE TRAINS. The Quiz Deck reads the
+     week's moves, but the Coach's Quiz on the finish screen, the training
+     principles and the rank stories are written by hand, and after the new
+     week they still asked about moves she no longer does. An old move is a
+     name the move dictionary knows that the week does not run; a name that is
+     only part of a week move ("Dead Bug" in "Dead Bug Single-Arm Reach") is
+     not one. */
+  {
+    const week = store.movePool().map(m => m.name);
+    const known = [...Object.keys(data.KID_COACHING || {}), ...Object.keys(data.EXERCISE_HOWTO || {})];
+    // Each old name and its stem ("Box Jump" of "Box Jump → Stick", "Pull-Up"
+    // of "Pull-Up (heavy)"), any letter case, so "Box jumps" is caught too.
+    const low = (t) => String(t).toLowerCase();
+    const weekLow = week.map(low);
+    const old = [...new Set(known.filter(n => !week.includes(n))
+      .flatMap(n => [n, n.split(/ →| \(| \+| w\//)[0]]).map(low))].filter(n => n.length > 4);
+    const oldIn = (text) => { const t = low(text);
+      return old.filter(n => t.includes(n) && !weekLow.some(w => w.includes(n) && t.includes(w))); };
+    // What she reads: the question, its answers and the line under it. The id
+    // is a ledger key she never sees, kept so her mastered marks carry over.
+    const seen = (q) => [q.q, q.why, ...(q.opts || []).map(o => o.t)].join(" ");
+    const texts = [
+      ...data.SESSION_QUIZ.map(q => ["Coach's Quiz " + q.id, seen(q)]),
+      ...data.TRAINING_QS.map(q => ["principle " + q.id, seen(q)]),
+      ...store.rankPool(data.MAX_LEVEL).map(r => ["rank " + r.rank, r.skill + " " + r.fact])
+    ];
+    const stale = texts.map(([where, t]) => [where, oldIn(t)]).filter(([, hit]) => hit.length);
+    same(stale.length, 0, "no quiz question names a move the week no longer runs" +
+      (stale.length ? " (" + stale.map(([w, h]) => w + ": " + h.join(", ")).join("; ") + ")" : ""));
+  }
+
   // The principles must actually REACH her. Left to the draw they were four
   // entries in a bank of eighty-nine, so the thing the app most wants her to
   // understand was the thing she was least likely to be asked. One deck slot is

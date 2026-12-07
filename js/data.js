@@ -482,18 +482,18 @@ const PHYSIO = XR(PHYSIO_R1_O, [PHYSIO_R1_O, PHYSIO_R2_O, PHYSIO_R3_O]);
 /* ---- the morning stretch (Mon–Sat, about 13 min) ---- */
 const M = (o) => X({ block: "morning", driver: "time", ...o });
 export const MORNING = [
-  M({ name: "Warm Up: March or Jumping Jacks", work: 60, dose: "60 s", cue: "Get warm before you stretch." }),
-  M({ name: "Front Split, Left Leg Front", work: 90, timedSets: 3, setRest: 10, dose: "3 × 30 s, 10 s rest", area: 14,
+  M({ name: "Warm Up: March or Jumping Jacks", parentWatch: "Stopping before 60 s", fix: "Keep moving the full 60 s", transfer: "A warm body stretches further, safely", work: 60, dose: "60 s", cue: "Get warm before you stretch." }),
+  M({ name: "Front Split, Left Leg Front", parentWatch: "Pain past 7 of 10, or bouncing", fix: "Add a block; ease back to 6–7", transfer: "Splits for spirals and split jumps", work: 90, timedSets: 3, setRest: 10, dose: "3 × 30 s, 10 s rest", area: 14,
       cue: "Blocks under the hips; stay at a 6–7 out of 10." }),
-  M({ name: "Front Split, Right Leg Front", work: 90, timedSets: 3, setRest: 10, dose: "3 × 30 s, 10 s rest", area: 14,
+  M({ name: "Front Split, Right Leg Front", parentWatch: "Pain past 7 of 10, or bouncing", fix: "Add a block; ease back to 6–7", transfer: "Splits for spirals and split jumps", work: 90, timedSets: 3, setRest: 10, dose: "3 × 30 s, 10 s rest", area: 14,
       cue: "Blocks under the hips; stay at a 6–7 out of 10." }),
-  M({ name: "Middle Split", work: 90, timedSets: 3, setRest: 10, dose: "3 × 30 s, 10 s rest", area: 7,
+  M({ name: "Middle Split", parentWatch: "Pain past 7 of 10, or bouncing", fix: "Add a block; ease back to 6–7", transfer: "Turned-out hips for spirals and spread eagles", work: 90, timedSets: 3, setRest: 10, dose: "3 × 30 s, 10 s rest", area: 7,
       cue: "Blocks under the hips; stay at a 6–7 out of 10." }),
-  M({ name: "Frog Stretch", work: 70, dose: "70 s", area: 7, cue: "Knees on the tape line." }),
-  M({ name: "Kneeling Backbend", work: 70, dose: "70 s", area: 11, cue: "Hips over the knees; open the chest slowly." }),
-  M({ name: "Kneeling Lat Stretch on a Bench", work: 60, dose: "60 s", area: 11, cue: "Bottle in the hands, arms in one line." }),
-  M({ name: "Doorway Chest Stretch", work: 60, eachSide: true, dose: "30 s each side", area: 5, cue: "Elbow on the tape mark." }),
-  M({ name: "Upper-Back Extension over a Foam Roller", work: 60, dose: "60 s", area: 11, cue: "Hips stay down." })
+  M({ name: "Frog Stretch", parentWatch: "Knees off the tape line, or pain past 7", fix: "Knees back on the line; ease to 6–7", transfer: "Turned-out hips for spirals and spread eagles", work: 70, dose: "70 s", area: 7, cue: "Knees on the tape line." }),
+  M({ name: "Kneeling Backbend", parentWatch: "A pinch in the low back, or pain past 7", fix: "Squeeze the glutes; lean back less", transfer: "A back for laybacks and spirals", work: 70, dose: "70 s", area: 11, cue: "Hips over the knees; open the chest slowly." }),
+  M({ name: "Kneeling Lat Stretch on a Bench", parentWatch: "Arms out of one line, or low back sags", fix: "Bottle back in line; chest down less", transfer: "Free shoulders for arms overhead", work: 60, dose: "60 s", area: 11, cue: "Bottle in the hands, arms in one line." }),
+  M({ name: "Doorway Chest Stretch", parentWatch: "Elbow off the tape mark, or a pinch", fix: "Elbow on the mark; step through less", transfer: "An open chest for a tall line", work: 60, eachSide: true, dose: "30 s each side", area: 5, cue: "Elbow on the tape mark." }),
+  M({ name: "Upper-Back Extension over a Foam Roller", parentWatch: "The hips lift", fix: "Hips down; smaller bend", transfer: "A tall line in spins and laybacks", work: 60, dose: "60 s", area: 11, cue: "Hips stay down." })
 ];
 export const MORNING_RULES = [
   "No pressing by a parent.",
@@ -574,24 +574,24 @@ export const DAYS = {
     safety: "Roller slow (2–3 cm/sec), pause on tender spots. NEVER roll the low back or neck. Massage gun is PARENT-OPERATED only, lowest speed, big muscles only.",
     recovery: [
       // Round 16 (Q2): 3 rope rounds, each up to 4 min, 2 min rest; she taps Done at 500.
-      { block: "recovery", name: "Rope Intervals", area: 15, work: 720, timedSets: 3, setRest: 120, openEnded: true,
+      { block: "recovery", name: "Rope Intervals", parentWatch: "Loud landings or heels touching down", redFlag: "Slower turns; stay on the toes", transfer: "Fitness and springy ankles for a full program", area: 15, work: 720, timedSets: 3, setRest: 120, openEnded: true,
         dose: "500 fast skips, up to 4 min · 3 rounds, 2 min rest",
         cue: "500 skips fast; tap Done when you reach 500.", why: "Rope intervals for the legs and lungs." },
-      { block: "recovery", name: "Calves — foam roller", area: 15, dose: "60s/side", cue: "Roll ankle to knee, slow. Stop on tight spots, breathe.", why: "Rope and landing volume lands here." },
-      { block: "recovery", name: "Front of thigh — foam roller", area: 8, dose: "60s/side", cue: "Roll hip to knee, slow. Stop on tight spots, breathe.", why: "Jump days." },
-      { block: "recovery", name: "Glutes — foam roller", area: 13, dose: "45s/side", cue: "Sit on it, ankle on knee, lean that way, roll slowly.", why: "Bridges and landings." },
-      { block: "recovery", name: "Upper back — foam roller", area: 11, dose: "60s", cue: "Arms crossed, roll slowly. Never on the low back.", why: "Pull work." },
-      { block: "recovery", name: "Touch-up — massage gun (parent)", work: 120, dose: "2 min", cue: "Lowest speed, comfort not pain. No spine or neck.", why: "Parent only." },
-      { block: "recovery", name: "Side of thigh — foam roller", area: 8, work: 240, eachSide: true, dose: "2 × 1 min each side",
+      { block: "recovery", name: "Calves — foam roller", parentWatch: "Rolling fast, or holding the breath on a sore spot", redFlag: "Slow down; stop on the spot and breathe", transfer: "Fresh calves for jumps", area: 15, dose: "60s/side", cue: "Roll ankle to knee, slow. Stop on tight spots, breathe.", why: "Rope and landing volume lands here." },
+      { block: "recovery", name: "Front of thigh — foam roller", parentWatch: "Rolling fast, or holding the breath on a sore spot", redFlag: "Slow down; stop on the spot and breathe", transfer: "Fresh legs for landings", area: 8, dose: "60s/side", cue: "Roll hip to knee, slow. Stop on tight spots, breathe.", why: "Jump days." },
+      { block: "recovery", name: "Glutes — foam roller", parentWatch: "Rolling fast, or holding the breath on a sore spot", redFlag: "Slow down; stop on the spot and breathe", transfer: "Loose hips for take-offs", area: 13, dose: "45s/side", cue: "Sit on it, ankle on knee, lean that way, roll slowly.", why: "Bridges and landings." },
+      { block: "recovery", name: "Upper back — foam roller", parentWatch: "Rolling onto the low back or neck", redFlag: "Stay between the shoulder blades", transfer: "A tall line in spins", area: 11, dose: "60s", cue: "Arms crossed, roll slowly. Never on the low back.", why: "Pull work." },
+      { block: "recovery", name: "Touch-up — massage gun (parent)", parentWatch: "Gun on the spine or neck, or it hurts", redFlag: "Lowest speed; on the muscle only", transfer: "An easier start to the new week", work: 120, dose: "2 min", cue: "Lowest speed, comfort not pain. No spine or neck.", why: "Parent only." },
+      { block: "recovery", name: "Side of thigh — foam roller", parentWatch: "Rolling fast, or onto the knee or hip bone", redFlag: "Slow down; stay on the muscle", transfer: "Loose outer thighs for edges", area: 8, work: 240, eachSide: true, dose: "2 × 1 min each side",
         cue: "Roll hip to knee on the outside of the thigh, slow.", why: "Physio stretch." }
     ],
     recoveryHolds: [
-      X({ name: "Standing Quad Stretch", area: 8, block: "recovery", driver: "reps", prescription: { reps: 3, sides: 2, holdSeconds: 20 }, dose: "3 × 20 s each side", cue: "Knees together; hold a wall." }),
-      X({ name: "Toe Towel Pull", area: 15, block: "recovery", driver: "reps", prescription: { reps: 3, sides: 2, holdSeconds: 20 }, dose: "3 × 20 s each side", cue: "Towel round the toes; pull gently toward you." }),
-      X({ name: "Hip Circles", area: 7, block: "recovery", driver: "reps", prescription: { reps: 3, sides: 2, dirs: 2 }, dose: "3 each way", cue: "Gentle, controlled circles." }),
-      X({ name: "Superman", area: 11, block: "recovery", driver: "reps", prescription: { reps: 3, holdSeconds: 8 }, dose: "3 × 8 s", cue: "Lift your chest, long not crunched.", searchableName: "superman thoracic extension hold" }),
-      X({ name: "Active Split Slide", area: 14, block: "recovery", driver: "time", work: 60, eachSide: true, dose: "30 s each side", cue: "Own end-range, hips square — never passive over-split.", searchableName: "active split flexibility drill" }),
-      X({ name: "Half-Kneeling Hip-Flexor Hold", area: 7, block: "recovery", driver: "time", work: 60, eachSide: true, dose: "30 s each side", cue: "Tuck your tail under, stand tall.", searchableName: "half kneeling hip flexor stretch" })
+      X({ name: "Standing Quad Stretch", parentWatch: "Knee swings forward or out, or the back arches", fix: "Knees together; hold the wall", transfer: "A loose front of thigh for landings", area: 8, block: "recovery", driver: "reps", prescription: { reps: 3, sides: 2, holdSeconds: 20 }, dose: "3 × 20 s each side", cue: "Knees together; hold a wall." }),
+      X({ name: "Toe Towel Pull", parentWatch: "Pulling hard, or pain past 7", fix: "Pull gently; ease to 6–7", transfer: "Free ankles for deep knee bend in the boot", area: 15, block: "recovery", driver: "reps", prescription: { reps: 3, sides: 2, holdSeconds: 20 }, dose: "3 × 20 s each side", cue: "Towel round the toes; pull gently toward you." }),
+      X({ name: "Hip Circles", parentWatch: "The body tips or the hips drop", fix: "Hand on a wall; smaller circles", transfer: "Free hips for spins and spirals", area: 7, block: "recovery", driver: "reps", prescription: { reps: 3, sides: 2, dirs: 2 }, dose: "3 each way", cue: "Gentle, controlled circles." }),
+      X({ name: "Superman", parentWatch: "Your neck craning up and your arms flapping fast", fix: "Lift lower, look at the floor, and hold the shape still", transfer: "A long back for spirals and laybacks", area: 11, block: "recovery", driver: "reps", prescription: { reps: 3, holdSeconds: 8 }, dose: "3 × 8 s", cue: "Lift your chest, long not crunched.", searchableName: "superman thoracic extension hold" }),
+      X({ name: "Active Split Slide", parentWatch: "Your pelvis twisting to let you slide further", fix: "Slide less far and keep both hip bones facing the same way", transfer: "Splits for spirals and split jumps", area: 14, block: "recovery", driver: "time", work: 60, eachSide: true, dose: "30 s each side", cue: "Own end-range, hips square — never passive over-split.", searchableName: "active split flexibility drill" }),
+      X({ name: "Half-Kneeling Hip-Flexor Hold", parentWatch: "Low back arches or the chest leans", fix: "Tuck the tail under; stand taller", transfer: "Long hips for spirals and a tall line", area: 7, block: "recovery", driver: "time", work: 60, eachSide: true, dose: "30 s each side", cue: "Tuck your tail under, stand tall.", searchableName: "half kneeling hip flexor stretch" })
     ],
     blocks: { warmup: [], main: [] },
     prepMenu: []
@@ -718,8 +718,8 @@ export const RANK_LORE = {
   "First Glide":   { chapter: "Chapter 1 · The Frozen Pond", story: "Every champion's story starts with one push. The first glide is wobbly and short — and that's exactly how it's supposed to be. You showed up, you pushed off, and the ice remembered you. Courage comes before skill, always.", skate: "This is your body learning to balance over one blade — the base of everything.", fact: "Ice is slippery because your blade melts a micro-thin layer of water as it glides — you're really skating on water!" },
   "Snowflake":     { chapter: "Chapter 1 · The Frozen Pond", story: "No two snowflakes are the same — and no two skaters are either. You've stopped copying and started finding YOUR way of moving: your rhythm, your carriage, your line. Light, unique, unafraid to fall and float back up.", skate: "Soft knees and light landings — falling quietly is a skill, and you're building it.", fact: "Every snowflake has exactly six sides, but scientists have never found two identical ones." },
   "Frost Spinner": { chapter: "Chapter 2 · The Practice Rink", story: "The world blurs, but you don't. A spinner learns the biggest secret on the ice: the calmer your centre, the faster you can turn. While everything whirls around you, your crown stays tall and your core stays quiet.", skate: "Your spin-board holds become real spins here — centred, stacked, unhurried.", fact: "Elite skaters spin up to 6 times per second — faster than a ceiling fan — and train their brains to ignore the dizziness." },
-  "Edge Dancer":   { chapter: "Chapter 2 · The Practice Rink", story: "Now the blade sings. An edge dancer doesn't fight the ice — she leans into it and lets the curve carry her. Inside edge, outside edge, one smooth line into the next. This is where skating stops being steps and starts being dancing.", skate: "Copenhagen planks and suitcase carries built this: your edges hold because your middle does.", fact: "A skating blade has TWO edges with a hollow groove between them — every curve you carve uses just one edge at a time." },
-  "Axel Rising":   { chapter: "Chapter 3 · The Cold Air", story: "The axel is the only jump that takes off facing FORWARD — a leap of pure bravery into an extra half-turn. Rising means you're not afraid of the hard thing anymore; you take off toward it. Land, freeze, smile, again.", skate: "Every Box Jump → Stick and frozen landing was practice for this exact moment.", fact: "The axel is named after Axel Paulsen, who first landed it in 1882 — on speed-skating blades!" },
+  "Edge Dancer":   { chapter: "Chapter 2 · The Practice Rink", story: "Now the blade sings. An edge dancer doesn't fight the ice — she leans into it and lets the curve carry her. Inside edge, outside edge, one smooth line into the next. This is where skating stops being steps and starts being dancing.", skate: "Short Copenhagen Planks and side planks built this: your edges hold because your middle does.", fact: "A skating blade has TWO edges with a hollow groove between them — every curve you carve uses just one edge at a time." },
+  "Axel Rising":   { chapter: "Chapter 3 · The Cold Air", story: "The axel is the only jump that takes off facing FORWARD — a leap of pure bravery into an extra half-turn. Rising means you're not afraid of the hard thing anymore; you take off toward it. Land, freeze, smile, again.", skate: "Every Turn Jump and frozen landing was practice for this exact moment.", fact: "The axel is named after Axel Paulsen, who first landed it in 1882 — on speed-skating blades!" },
   "Ice Star":      { chapter: "Chapter 3 · The Cold Air", story: "A star doesn't shine because someone is watching — it shines because that's what it is. Your practice habits glow now: you check your own axis, grade your own landings, coach your own corrections. The work became part of you.", skate: "The 4 self-checks out loud — stacked, no lean, quiet checkout, no gripping — are YOUR voice now.", fact: "Starlight you see tonight left its star years ago — steady work, like starlight, shows up later and lasts." },
   "Rink Royalty":  { chapter: "Chapter 4 · The Big Ice", story: "The rink is yours now. Royalty isn't about a crown — it's about how you carry yourself when a program gets hard: tall, calm, generous to other skaters, brave on the big ice. Younger skaters watch how you practice. That's the real crown.", skate: "Strength, spins, landings, and grace — the whole week's work, skating as one.", fact: "Olympic rinks are 30×60 metres — big enough that a full program can cover more than a kilometre of skating." },
   "Crystal Blade": { chapter: "Chapter 4 · The Big Ice", story: "A crystal forms under pressure, slowly, layer by layer — and comes out harder and clearer than everything around it. Seasons of practice pressed you into something rare: precision that looks effortless because it isn't.", skate: "Your jump landings freeze crystal-still now — 2 whole seconds, knee over toe, every time.", fact: "Glacier ice looks deep blue because centuries of pressure squeeze out every air bubble — the clearest ice is the oldest." },
@@ -954,8 +954,8 @@ export const TRAINING_QS = [
       { t: "Neither — only ice time builds jumps", ok: false } ] },
 
   { id: "twowobbly", kind: "efficiency", tier: 2, after: "clean6",
-    q: "Two wobbly landings in a row and Coach drops a round. Why not push through?",
-    why: "Two in a row means your landing leg is done. Every jump after that teaches a wobbly landing — and that is the exact shape you'd take to the ice.",
+    q: "Your landing goes loud or the knee caves in. Why stop the set instead of pushing through?",
+    why: "A loud or caving landing means your landing leg is done. Every jump after it teaches a wobbly landing — the shape you'd take to the ice.",
     opts: [
       { t: "Tired legs would only practise the wobble", ok: true },
       { t: "Pushing through is how you get tougher", ok: false },
@@ -1027,7 +1027,7 @@ export const TRAINING_QS = [
 
   { id: "tempo", kind: "efficiency", tier: 2, after: "clean6",
     q: "Why does Coach count the seconds instead of letting you go at your own speed?",
-    why: "The speed IS part of the movement. A slow step-down and a fast one are two different exercises, so rushing it means practising something the plan never asked for.",
+    why: "The speed IS part of the movement. A slow lower and a fast lower are two different exercises, so rushing it means practising something the plan never asked for.",
     opts: [
       { t: "The speed is part of the exercise — faster is a different exercise", ok: true },
       { t: "So the session always finishes at the same time", ok: false },
@@ -1058,10 +1058,10 @@ export const TRAINING_QS = [
       { t: "The same muscles, but on a machine instead", ok: false } ] },
 
   { id: "gotboring", kind: "results", tier: 2, after: "sameagain",
-    q: "Six weeks of Eccentric Step-Down and it feels easy now. What should change?",
-    why: "Same movement, more challenge — slower, lower, heavier. Trading it for a new exercise throws away six weeks of learning and starts a different skill from zero.",
+    q: "Six weeks of Single-Leg Glute Bridge and it feels easy now. What should change?",
+    why: "Same movement, more challenge — slower, longer, heavier. Trading it for a new exercise throws away six weeks of learning and starts a different skill from zero.",
     opts: [
-      { t: "Keep the same move and make it harder — slower, lower, more load", ok: true },
+      { t: "Keep the same move and make it harder — slower, longer, more load", ok: true },
       { t: "Swap it for a new exercise so it stays interesting", ok: false },
       { t: "Drop it — easy means I've finished learning it", ok: false } ] }
 ];
@@ -1168,9 +1168,9 @@ export const SESSION_QUIZ = [
     { t: "It gives the next jump time to build up height", ok: false },
     { t: "It stops you getting dizzy between jumps", ok: false } ] },
 
-  { id: "boxjump", tier: 1, q: "Box jumps make your legs stronger. Where does that power show up on the ice?", why: "Every jump takeoff is leg power — land power becomes ice height.", opts: [
-    { t: "Higher, stronger jump takeoffs", ok: true },
-    { t: "A quieter, steadier landing leg", ok: false },
+  { id: "boxjump", tier: 1, q: "Turn Jumps make your legs stronger. Where does that power show up on the ice?", why: "Every jump takeoff is leg power — land power becomes ice height.", opts: [
+    { t: "Higher, stronger jump take-offs", ok: true },
+    { t: "Longer glides on every stroke", ok: false },
     { t: "A tighter spin once you're already turning", ok: false } ] },
 
   { id: "clean", tier: 1, q: "Why does Coach say \u201cslow and clean beats fast and sloppy\u201d?", why: "Your body learns the shape you practise — so practise the good one.", opts: [
@@ -1183,7 +1183,7 @@ export const SESSION_QUIZ = [
     { t: "It opens the hips so your edges can go deeper", ok: false },
     { t: "It trains you to hold your breath through a long programme", ok: false } ] },
 
-  { id: "balance", tier: 1, q: "Balance moves (like Eccentric Step-Down) — what do they build for skating?", why: "A steady knee over the toe is the landing leg every jump comes home to.", opts: [
+  { id: "balance", tier: 1, q: "Balance moves (like Single-Leg Balance in Landing Position) — what do they build for skating?", why: "A steady knee over the toe is the landing leg every jump comes home to.", opts: [
     { t: "A landing leg that stays steady, knee over toe", ok: true },
     { t: "More height on the takeoff of every jump", ok: false },
     { t: "A faster rotation once you're in the air", ok: false } ] },
@@ -1193,40 +1193,40 @@ export const SESSION_QUIZ = [
     { t: "Looking up is what stops you feeling dizzy", ok: false },
     { t: "It keeps your weight back over the heel of the blade", ok: false } ] },
 
-  { id: "eccentric", tier: 1, q: "Eccentric Step-Down is done SLOWLY on the way down. Why the slow part?", why: "A landing is a controlled fall. The slow lowering is the exact job your leg does the instant you hit the ice.", opts: [
-    { t: "Lowering slowly is the same job as absorbing a landing", ok: true },
-    { t: "Slow means you can go lower than you otherwise could", ok: false },
-    { t: "Slow is easier, so you can do more of them", ok: false } ] },
+  { id: "nordic", tier: 1, q: "Nordic Lower — lower slowly in one straight line. What is that protecting?", why: "Strong hamstrings guard the knees. The slow lower is where they get strong.", opts: [
+    { t: "Your knees — strong hamstrings guard them", ok: true },
+    { t: "Your ankles, by keeping them stiff", ok: false },
+    { t: "Your shoulders, by keeping them pulled down", ok: false } ] },
 
-  { id: "skater", tier: 1, q: "Skater Jump — side to side, and you stick every landing. What is it for?", why: "Jumps land sideways, not straight ahead. Sticking a side landing is the skill the ice actually asks for.", opts: [
+  { id: "skater", tier: 1, q: "Side Bound and Stick — bound sideways and stick the landing. What is it for?", why: "Jumps land sideways, not straight ahead. Sticking a side landing is the skill the ice actually asks for.", opts: [
     { t: "Landing under control when you're travelling sideways", ok: true },
-    { t: "Getting your feet to move faster through footwork", ok: false },
+    { t: "Spinning faster once you're already turning", ok: false },
     { t: "Building the height you need for a double", ok: false } ] },
 
-  { id: "pullup", tier: 1, q: "Pull-Up (heavy) — no swinging, no kipping. What does the \u201cclean\u201d part build?", why: "A pull you control is upper body you can hold still in the air. A swing borrows from your legs and teaches your arms nothing.", opts: [
+  { id: "pullup", tier: 1, q: "Pull-Ups — full hang, chin over the bar, clean reps only. What does the “clean” part build?", why: "A pull you control is upper body you can hold still in the air. A swing borrows from your legs and teaches your arms nothing.", opts: [
     { t: "An upper body you can hold still and tight in the air", ok: true },
     { t: "Grip strength for holding the boards", ok: false },
     { t: "Bigger arms, so the pull-in is faster", ok: false } ] },
 
-  { id: "spinboard", tier: 1, q: "Spin Board Backspin Hold — what is the board actually training?", why: "The board takes the ice out of it, so the only thing left to practise is where your weight sits and how still you stay.", opts: [
-    { t: "Finding the spot on the foot the spin stays centred over", ok: true },
+  { id: "spinholds", tier: 1, q: "Spin-Position Holds with the band — upright, sit, camel. What is the band training?", why: "The band tries to turn you. Holding the shape still is the job your upper body does in a spin.", opts: [
+    { t: "A quiet upper body that doesn't twist in spins", ok: true },
     { t: "Getting used to being dizzy so it stops bothering you", ok: false },
     { t: "Spinning faster by pulling the arms in harder", ok: false } ] },
 
-  { id: "copenhagen", tier: 1, q: "Copenhagen Plank works the inside of the leg. Why does a skater want that?", why: "Every edge pushes sideways. The inside of the leg is what holds the knee over the toe when it does.", opts: [
+  { id: "copenhagen", tier: 1, q: "Short Copenhagen Plank works the inside of the leg. Why does a skater want that?", why: "Every edge pushes sideways. The inside of the leg is what holds the knee over the toe when it does.", opts: [
     { t: "It holds the knee over the toe when you push on an edge", ok: true },
     { t: "It makes the free leg easier to lift behind you", ok: false },
     { t: "It stops your ankles rolling inside the boot", ok: false } ] },
 
-  { id: "hinge", tier: 1, q: "Hip Hinge — flat back, hips travel backwards. What is that protecting?", why: "The hips are built to bend under load. The lower back is not.", opts: [
-    { t: "Your lower back — the hips do the bending, not the spine", ok: true },
-    { t: "Your knees, by keeping them completely straight", ok: false },
-    { t: "Your shoulders, by keeping them pulled down", ok: false } ] },
+  { id: "airplane", tier: 1, q: "Airplane — hinge on one leg, arms out, hips level. What is it for?", why: "Every landing is on one leg. Level hips there keep the knee over the toe.", opts: [
+    { t: "Hip control on the landing leg", ok: true },
+    { t: "Longer arms for a wider spin", ok: false },
+    { t: "More height on the take-off", ok: false } ] },
 
   { id: "fixlanding", tier: 2, after: "freeze", q: "Your landings keep travelling instead of stopping. Which land move goes after that?", why: "Fix the checkout where you can hold it still, then take it to the ice.", opts: [
-    { t: "Turn-and-Stick — the same landing, held", ok: true },
-    { t: "Box Jump — you need a stronger takeoff", ok: false },
-    { t: "Spin Board — your axis must be off", ok: false } ] },
+    { t: "Drop Landing — the same landing, held 2 s", ok: true },
+    { t: "Turn Jumps — you need a stronger take-off", ok: false },
+    { t: "Spin-Position Holds — your axis must be off", ok: false } ] },
 
   { id: "kneein", tier: 2, after: "balance", q: "Your knee dives inward as you land. What does that mean and what changes?", why: "Knee over toe, every time. A knee that dives in is the landing leg giving up — go lower and slower until it stops.", opts: [
     { t: "The landing leg is losing control — go lower, slower, knee over toe", ok: true },
@@ -1248,8 +1248,8 @@ export const SESSION_QUIZ = [
     { t: "Bracing after means you get one more breath in first", ok: false },
     { t: "It makes no difference as long as you brace at some point", ok: false } ] },
 
-  { id: "tiredlegs", tier: 2, after: "eccentric", q: "Two wobbly landings in a row and Coach takes a round away. What is that protecting?", why: "Tired legs can only practise the wobble. Stopping the round protects the shape you take to the ice tomorrow.", opts: [
-    { t: "The shape — tired legs would only rehearse the wobble", ok: true },
-    { t: "Your energy, so there's some left for the next block", ok: false },
-    { t: "The timer, so the session still finishes on time", ok: false } ] }
+  { id: "toewalk", tier: 2, after: "balance", q: "Band Toe Walk to the Side — your toes keep turning out. What do you change?", why: "Toes forward is the move. Smaller steps keep the band tight and the hips working.", opts: [
+    { t: "Smaller steps, and keep the band tight", ok: true },
+    { t: "Bigger steps so you finish faster", ok: false },
+    { t: "Take the band off so it stops pulling", ok: false } ] }
 ];

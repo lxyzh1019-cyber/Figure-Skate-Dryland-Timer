@@ -87,7 +87,13 @@ ok(store.rankPool(1).length === 1 && store.rankPool(data.MAX_LEVEL).length === d
 ok(store.rankPool(26).every(r => r.name.startsWith("Rank: ") && r.skill), "rank topics have their own key space and carry what the rank teaches");
 ok(bank26.filter(([, k]) => k === "story" || k === "fact").length === store.rankPool(26).length * 2, "each unlocked rank is asked two ways");
 const sq = svm.sessionQuizFor("monday");
-ok(sq && sq.opts.some(o => o.ok) && /ice|skat|landing|spin|axis/i.test(sq.q + sq.why), "the Coach's Quiz asks about skating and has a correct answer");
+ok(sq && sq.opts.some(o => o.ok), "the Coach's Quiz deals a question with a correct answer");
+// Asked of the whole quiz, not of the one question Monday happens to draw: the
+// round 16 Nordic Lower question is the same in both apps (hamstrings guard the
+// knees) and names no sport, and it is Monday's draw.
+const skateQs = data.SESSION_QUIZ.filter(q => /ice|skat|landing|spin|axis/i.test(q.q + q.why)).length;
+ok(skateQs * 3 >= data.SESSION_QUIZ.length * 2, "the Coach's Quiz asks about skating (" + skateQs + " of " + data.SESSION_QUIZ.length + ")");
+ok(!data.SESSION_QUIZ.some(q => /\bpool\b|\bswim/i.test(q.q + q.why)), "and never about swimming");
 
 /* --- demo links: one hand-written search per move, nothing appended --------
    The builder used to glue a channel name onto every query, and the name it
