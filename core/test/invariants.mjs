@@ -739,6 +739,30 @@ ok(/CACHE_PREFIX/.test(swSrc) && /k\.startsWith\(CACHE_PREFIX\)/.test(swSrc),
     /* Decision 4A: the grown-up's standing rules are rules of this week — no
        old move, and no gate or block the week no longer has (the valgus and
        jump-fatigue gates, the coordination block, weekday rope, the spin block). */
+    /* Rev 8: the week's moves took the names of the plan file (2026-12-07).
+       No quiz line, rank story or standing rule may use a retired week name
+       ("Turn Jumps", "Nordic Lower") — unless that text is part of a week
+       name she still runs ("Airplane" in "Airplane (Single-Leg Hip Hinge)"). */
+    const RETIRED_R8 = ["Side Shuffle", "Side Bound and Stick", "Side Lunge", "90/90", "Drop Landing from 20 cm",
+      "Drop Landing and Bounce", "Dead Bug Ball Squeeze Hold", "Side Plank on the Knees", "Short Copenhagen Plank",
+      "Prone Hold", "Prone Y Raise", "Prone Streamline Hold", "Slow Single-Leg Calf Raise", "Nordic Lower",
+      "Turn Jumps", "Turn Jump", "Band Shoulder Turn-Out", "Band Shoulder Turn-In", "Band Toe Walk to the Side",
+      "Hand Wall Walk", "Drawing an 8", "Left Leg Front", "Right Leg Front", "Ankle Stretch: Sit on the Feet",
+      "Kneeling Lat Stretch on a Bench", "Upper-Back Extension over a Foam Roller", "— foam roller",
+      "Touch-up — massage gun", "Toe Towel Pull", "Hip-Flexor Hold"].map(low);
+    // A whole-word match: "turn jumps" inside "Half-Turn Jumps" is the new name, not the old one.
+    const esc = (n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const retiredIn = (text) => { const t = low(text);
+      return RETIRED_R8.filter(n => new RegExp("(?<![\\w-])" + esc(n.trim())).test(t)); };
+    // The day cards too: title, subtitle, focus (PR board) line, safety and mantra.
+    const dayTexts = Object.entries(data.DAYS).map(([k, d]) => ["day " + k,
+      [d.title, d.subtitle, d.prSentinel, d.safety, d.mantra].filter(Boolean).join(" ")]);
+    const retired = [...texts, ...dayTexts, ...data.STANDING_RULES.map(r => ["standing rule", r])]
+      .map(([where, t]) => [where, retiredIn(t)]).filter(([, hit]) => hit.length);
+    same(retired.length, 0, "Rev 8: no quiz line, rank story, day card or rule uses a retired week name" +
+      (retired.length ? " (" + retired.map(([w, h]) => w + ": " + h.join(", ")).join("; ") + ")" : ""));
+    const oldWeek = store.movePool().map(m => m.name).filter(n => retiredIn(n).length);
+    same(oldWeek.length, 0, "Rev 8: the week runs no retired name" + (oldWeek.length ? " (" + oldWeek.join(", ") + ")" : ""));
     const staleRules = data.STANDING_RULES.map(r => [r, oldIn(r).concat(
       (String(r).match(/\bgates?\b|coordination|jump rope|spin block/ig) || []).map(low))]).filter(([, hit]) => hit.length);
     same(staleRules.length, 0, "every standing rule is a rule of this week" +

@@ -43,14 +43,17 @@ localStorage.clear(); store.migrate();
 ok(store.stationStep("front") === 1, "no step stored = step 1");
 let f = mainEx("front");
 ok(f.name === STEPS.front.levels[0].name && f.step === 1, "the session runs step 1: " + f.name);
-ok(f.cue === STEPS.front.tip && f.stationLabel === STEPS.front.label,
-   "with the tip as its cue and the station's head word as its label");
+ok(f.cue === (STEPS.front.levels[0].cue || STEPS.front.tip) && f.stationLabel === STEPS.front.label,
+   "with step 1's own tip (else the station tip) as its cue and the station's head word as its label");
 
 /* ---- 3. A set step is the move she runs ----------------------------------- */
 store.setStationStep("front", 3);
 f = mainEx("front");
 ok(f.name === STEPS.front.levels[2].name && f.step === 3, "step 3 set: the session runs step 3 — " + f.name);
 ok(f.dose === "40 s" && f.work === 40, "the dose is the same at every step");
+// Rev 8: step 1 carries the day table's own tip; a step without one shows the station tip.
+ok(f.cue === (STEPS.front.levels[2].cue || STEPS.front.tip), "step 3 shows its own tip, else the station tip: " + f.cue);
+ok(!STEPS.front.levels[2].cue && f.cue === STEPS.front.tip, "step 3 of Front has no own tip, so the station tip shows");
 store.setStationStep("front", 0);
 ok(store.stationStep("front") === 1, "a step below 1 is stored as 1");
 store.setStationStep("front", 7);

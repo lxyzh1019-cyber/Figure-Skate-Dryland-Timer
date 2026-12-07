@@ -229,7 +229,7 @@ const STATES = {
   formcheck:    [snaps.formcheck || snaps.reps, { phase: "formcheck", pendingCleanCheck: true, cleanCheckMove: (snaps.reps.currentEx || {}).name || "" }, {}],
   repcheck:     [snaps.repcheck || snaps.reps, { phase: "repcheck", repsCounted: 3, repsTarget: 8 }, {}],
   // The recovery "Still tight?" card (Oct 2026) — see tightPrompt in core/engine.js.
-  tightcheck:   [snaps.timed, { phase: "tightcheck", tightMove: "Calves — foam roller", tightArea: { n: 15, label: "Calf" } }, {}],
+  tightcheck:   [snaps.timed, { phase: "tightcheck", tightMove: "Foam Roll Calves", tightArea: { n: 15, label: "Calf" } }, {}],
   detail:       [snaps.watch || snaps.timed, { running: true, paused: true },
                  { detailOverlay: true, detailEx: { ...((snaps.watch || snaps.timed).currentEx || {}),
                    cue: "Long and tall.", parentWatch: "Hips sag.", fix: "Squeeze the glutes.", transfer: "A stronger streamline." } }]
@@ -429,12 +429,12 @@ const FINISH = {
   "step ask":       { ...finishVm, completionKey: "complete", completionState: "complete", completionNote: "",
                       notFull: [], roundShortNotes: [], allInFull: true, moveReviewOpen: false,
                       stepAsk: { sent: false, anyPicked: true, moves: [
-                        { key: "front", label: "Front", name: "Dead Bug Ball Squeeze Hold", step: 1, asked: false, picked: true },
+                        { key: "front", label: "Front", name: "Dead Bug Hold with a Ball Squeeze", step: 1, asked: false, picked: true },
                         { key: "hip", label: "Hip", name: "Glute Bridge Hold", step: 2, asked: false, picked: false }] } },
   "step ask sent":  { ...finishVm, completionKey: "complete", completionState: "complete", completionNote: "",
                       notFull: [], roundShortNotes: [], allInFull: true, moveReviewOpen: false,
                       stepAsk: { sent: true, anyPicked: false, moves: [
-                        { key: "front", label: "Front", name: "Dead Bug Ball Squeeze Hold", step: 1, asked: true, picked: true }] } },
+                        { key: "front", label: "Front", name: "Dead Bug Hold with a Ball Squeeze", step: 1, asked: true, picked: true }] } },
   stretch:          { ...finishVm, completionKey: "stretch", completionState: "complete", completionNote: "",
                       notFull: [], roundShortNotes: [], allInFull: true, moveReviewOpen: false, showRoundsLine: false,
                       chainNext: true }
