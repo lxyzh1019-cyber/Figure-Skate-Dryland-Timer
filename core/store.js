@@ -1878,6 +1878,8 @@ export function redeemedPrizesForReview() {
     .map(p => ({
       id: String(p.id), label: p.label || p.name || "Prize",
       date: p.date || "", redeemedAt: redeemedAtOf(p) || 0,
+      // The day it was used, when the app recorded one (older prizes have none).
+      usedOn: Number.isFinite(p.redeemedAt) && p.redeemedAt > 0 ? edmontonISO(p.redeemedAt) : "",
       repairOf: p.repairOf || null
     }))
     .sort((a, b) => String(b.date).localeCompare(String(a.date)));
@@ -1921,6 +1923,59 @@ export function restorePrize(prizeId_) {
   return { restored: true, id: replacement.id, was: key, label: replacement.label || "" };
 }
 
+/* ---- prizes the amnesty gave back: the grown-up's list (Dec 2026) ---------
+   Before the cutoff was fixed (see PRIZE_AMNESTY_AT), a device that started
+   fresh gave back prizes she had REALLY used, and the copy it issued dropped
+   the time of that use. Nobody remembers which ones they were, so the list
+   shows what the app can still prove, and a grown-up and the girls agree on
+   the rest together. Two facts survive on every amnesty copy ("restored-<id>"):
+
+     · it was EARNED on or after the cutoff — then it was used on or after the
+       cutoff too, and the amnesty never forgives that: given back by mistake;
+     · it REPLACES an earlier amnesty copy — that copy was made available when
+       the amnesty first ran, so its use came later: given back by mistake.
+
+   Anything else was earned before the cutoff and given back on purpose by
+   the September amnesty; whether it was used again since cannot be known.
+   A prize restored by hand (restorePrize) has a random id and is never listed. */
+function givenBackReason(p) {
+  if (String(p.repairOf || "").startsWith("restored-")) return "again";
+  const earned = typeof p.date === "string" ? p.date.slice(0, 10) : "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(earned) && earned >= edmontonISO(PRIZE_AMNESTY_AT)) return "late";
+  return "old";
+}
+export function givenBackPrizesForReview() {
+  const j = loadJourney() || {};
+  const order = { again: 0, late: 0, old: 1 };
+  return (j.prizesWon || [])
+    .filter(p => p && !p.redeemed && String(p.id).startsWith("restored-"))
+    .map(p => {
+      const reason = givenBackReason(p);
+      return { id: String(p.id), label: p.label || p.name || "Prize", date: p.date || "",
+               reason, provenUsed: reason !== "old" };
+    })
+    .sort((a, b) => (order[a.reason] - order[b.reason]) || String(b.date).localeCompare(String(a.date)));
+}
+
+/* Mark ONE available prize as used, decided by a grown-up with the girls. It
+   is locked at once — the five-minute undo is for her own mis-tap, not for
+   this — and it is stamped after the amnesty cutoff, so no amnesty pass can
+   give it back again. Redemption wins every wallet merge, so it holds on her
+   other device too. */
+export function markPrizeUsed(prizeId_) {
+  const j = loadJourney();
+  if (!j) return { marked: false, reason: "no-journey" };
+  const key = String(prizeId_);
+  const target = (j.prizesWon || []).find(p => p && String(p.id) === key);
+  if (!target) return { marked: false, reason: "not-found" };
+  if (target.redeemed) return { marked: false, reason: "already-used" };
+  const at = Math.max(PRIZE_AMNESTY_AT, Date.now() - REDEEM_UNDO_MS - 1000);
+  j.prizesWon = j.prizesWon.map(p => String(p.id) === key ? { ...p, redeemed: true, redeemedAt: at } : p);
+  saveJourney(syncPendingDraws(j));
+  logEvent("prize_marked_used", { id: key, label: target.label || "" });
+  return { marked: true, id: key, label: target.label || "" };
+}
+
 /* ============================================================
    PRIZE AMNESTY — one dated forgiveness of every earlier redemption.
 
@@ -1933,9 +1988,9 @@ export function restorePrize(prizeId_) {
    grown-up can decide one at a time.
 
    An adult has decided for all of them at once. THE RULE, and it is the whole
-   rule: every redemption that happened BEFORE the moment this first ran is
-   forgiven, wherever it is later seen; anything redeemed after that moment is
-   hers to keep spent. That is what makes running it on every boot safe forever
+   rule: every redemption that happened BEFORE the fixed amnesty instant
+   (PRIZE_AMNESTY_AT, below) is forgiven, wherever it is later seen; anything
+   redeemed after it is hers to keep spent. That is what makes running it on every boot safe forever
    rather than a switch that keeps handing back prizes she really used.
 
    It cannot work by setting `redeemed: false` — the next sync from the other
@@ -1953,6 +2008,20 @@ export function restorePrize(prizeId_) {
    The wallet's SIZE is unchanged (one id swapped for one id), so the
    reconcileWallet trim never fires on account of this. */
 export const PRIZE_AMNESTY_VERSION = 1;
+
+/* THE CUTOFF IS ONE FIXED INSTANT, THE SAME ON EVERY DEVICE (Dec 2026).
+   It used to be stamped by each device on its own first pass, and that stamp
+   never travelled in the sync. So a device that started fresh — a new tablet,
+   cleared storage, a reinstall, a new profile — stamped "now", and forgave
+   every REAL spend made before that moment as soon as the other device's
+   wallet arrived. The voided ids then synced, and the used prizes came back as
+   available on both devices. Prizes she had already used reappeared.
+
+   The amnesty first shipped on 4 Sep 2026 (swim; skate on 14 Sep). Midnight of
+   the 4th, Edmonton time, is at or before every device's own first pass, so a
+   fixed cutoff here forgives the same legacy spends or fewer — never a spend
+   made after the amnesty existed. */
+export const PRIZE_AMNESTY_AT = Date.parse("2026-09-04T00:00:00-06:00");
 
 /* One prize whose label is being corrected at the same time, by adult request.
    The DRAW POOL in js/data.js is deliberately untouched: it already holds a
@@ -1972,13 +2041,14 @@ export function migratePrizeAmnesty(now = Date.now()) {
   const j = loadJourney();
   if (!j) return { restored: 0, relabelled: 0 };
 
-  // Stamped on the FIRST pass and never moved. Every later pass measures
-  // redemptions against this instant, which is what makes "before the amnesty"
-  // a fixed fact rather than a rolling window.
+  // Every pass, on every device, measures redemptions against the one fixed
+  // instant above — never against when THIS device first ran (see
+  // PRIZE_AMNESTY_AT). A stamp an earlier version wrote is overwritten with it.
   if (!j.prizeAmnesty || j.prizeAmnesty.v !== PRIZE_AMNESTY_VERSION) {
-    j.prizeAmnesty = { v: PRIZE_AMNESTY_VERSION, at: now, note: "" };
+    j.prizeAmnesty = { v: PRIZE_AMNESTY_VERSION, at: PRIZE_AMNESTY_AT, note: "" };
   }
-  const cutoff = Number(j.prizeAmnesty.at) || now;
+  j.prizeAmnesty.at = PRIZE_AMNESTY_AT;
+  const cutoff = PRIZE_AMNESTY_AT;
 
   const wallet = j.prizesWon || [];
   const voided = new Set((j.voidedPrizeIds || []).map(String));
@@ -2030,7 +2100,7 @@ export function migratePrizeAmnesty(now = Date.now()) {
        the Grown-up Zone renders this line. */
     j.prizeAmnesty.note = restored
       ? restored + " prize" + (restored === 1 ? " was" : "s were") + " made available again on "
-        + edmontonISO(now) + ". Prizes used after that stay used."
+        + edmontonISO(now) + ". Prizes used from " + edmontonISO(cutoff) + " on stay used."
       : j.prizeAmnesty.note;
     logEvent("prize_amnesty", { restored, relabelled });
   }
@@ -2824,7 +2894,8 @@ export function migrate() {
   /* Forgive every redemption that predates the amnesty. Runs here so an OFFLINE
      device gets its wallet back too, and again after the cloud restore resolves
      (see boot() in js/main.js) to catch spent prizes that arrive from the other
-     device. Both passes are safe: the cutoff is stamped once. */
+     device. Both passes are safe: the cutoff is one fixed instant on every
+     device (PRIZE_AMNESTY_AT). */
   migratePrizeAmnesty();
   const bootJourney = loadJourney();
   if (bootJourney) { reconcileWallet(bootJourney); saveJourney(bootJourney); }

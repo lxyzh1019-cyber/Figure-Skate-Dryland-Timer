@@ -36,7 +36,7 @@ import { loadSessions, loadDayProgress } from "./store.js";
 import { setStationStep as storeSetStationStep, askStepUp, answerStepUp } from "./store.js";
 import { saveSplitCheck as storeSaveSplitCheck, markReportSent } from "./store.js";
 import * as video from "./video.js";
-import { loadGate, saveGate, loadLadderRungs, saveLadderRungs, loadTracker, saveTracker, getCurrentTrackerWeek, setEngagementPick, switchProfile, addProfile, renameProfile, activeProfileId, LS_SESSIONS, recordFormVerdict, repairPrizeWallet, redeemedPrizesForReview, restorePrize } from "./store.js";
+import { loadGate, saveGate, loadLadderRungs, saveLadderRungs, loadTracker, saveTracker, getCurrentTrackerWeek, setEngagementPick, switchProfile, addProfile, renameProfile, activeProfileId, LS_SESSIONS, recordFormVerdict, repairPrizeWallet, redeemedPrizesForReview, restorePrize, markPrizeUsed } from "./store.js";
 
 export const state = {
   nav: "today",                 // 'today' | 'progress' | 'grownup'
@@ -976,6 +976,17 @@ Object.assign(RAW, {
       : "Couldn't find that prize to restore.";
     render();
   },
+  /* A prize the app gave back by mistake, marked used again by a grown-up
+     with the girls, from the list in the prize review. */
+  markPrizeUsed(arg) {
+    const r = markPrizeUsed(arg);
+    publishJourney();
+    state.walletRepairNote = r.marked
+      ? "Marked “" + (r.label || "that prize") + "” as used, on every device."
+      : r.reason === "already-used" ? "That prize is already marked used."
+      : "Couldn't find that prize.";
+    render();
+  },
   setGsScope(arg) { state.gsScope = arg; render(); },
   formCheckMonth(arg) { state.formCheckMonth = arg; render(); },
   // A form verdict is the parent's own observation of how she moves — it feeds
@@ -1369,9 +1380,9 @@ export function settleBootstrap(restore) {
     settle(null);
   }).then(() => {
     /* A second amnesty pass, now that the other device's wallet has merged in:
-       prizes it still held as spent have only just arrived. The cutoff was
-       stamped on the first pass, so this forgives exactly the same set and
-       cannot reach anything redeemed since. */
+       prizes it still held as spent have only just arrived. The cutoff is one
+       fixed instant on every device (PRIZE_AMNESTY_AT), so this forgives
+       exactly the same set and cannot reach anything redeemed since. */
     try { migratePrizeAmnesty(); } catch (e) { console.warn("Prize amnesty skipped:", e); }
   }).finally(() => {
     // The XP total is rebuilt from the synced sources, and the gate may have

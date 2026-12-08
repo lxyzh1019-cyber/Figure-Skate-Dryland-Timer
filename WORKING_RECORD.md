@@ -483,3 +483,7 @@ Plan, decisions, problem · fix · proof table and the regression table live in 
 ## Round 2026-12-07 — Home plan round 16 (PR 3: video and force-line check, shared core)
 Plan, decisions (Q1–Q7 ★), problem · fix · proof table and the regression table live in the swim record (Swimming-Dryland-Timer WORKING_RECORD.md, "Home plan round 16 (PR 3)"). Same `core/` here on branch `claude/r16-video`; sw.js v35 → v36. Skate-only: `FORCE_MOVES` in `js/data.js` (Drop landing, Half-Turn Jumps (180°), Lateral lunge, Single-leg balance, Airplane (Single-Leg Hip Hinge), Pogo hops, with the prototype's Freeze-on tips). The reading is shown only; the valgus gate stays off (R3 A). Pose fixture: left 4° in, right 74° out (same as swim).
 Deviation audit follow-ups F1–F4 (approved 2026-12-07): Other clip chip label, fixture in / out on both knees, file-input test in interaction.mjs, Share on saved rows. Same `core/`; rows and proof in the swim record.
+
+## Round 2026-12-08 — Prize amnesty cutoff fixed (shared core)
+Problem, fix, proof and the open item live in the swim record (Swimming-Dryland-Timer WORKING_RECORD.md, "Prize amnesty cutoff fixed"). Same `core/` here on branch `claude/prize-redemption-history-pg8eq9`; sw.js v36 → v37. Skate's amnesty first shipped 14 Sep; the shared fixed cutoff of 4 Sep forgives fewer here, never more.
+Given-back prize list with "Mark used" added in the same round (same `core/`); details in the swim record.
