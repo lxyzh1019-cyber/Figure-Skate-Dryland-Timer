@@ -109,6 +109,43 @@ const labels = Object.fromEntries(store.loadJourney().prizesWon.map(p => [p.id, 
 ok(labels["old-1"] === "Skip a chore", "a prize earned before the amnesty is relabelled");
 ok(labels["new-1"] === "Stay up 20 min later", "a prize drawn after it keeps the label the pool offers");
 
+/* --- 6b. A fresh device does not hand back prizes she really used ---
+   The amnesty cutoff used to be stamped by each device on its first pass, and
+   the stamp never synced. A device that started fresh stamped "now", then the
+   other device's wallet arrived, and every real spend made before that moment
+   was reissued as available — on both devices once the voided ids synced. */
+{
+  const SPENT = Date.parse("2026-11-20T12:00:00Z");          // a real spend, after the amnesty
+  const LEGACY = { id: "old-used", label: "Movie night", date: "2026-08-01", redeemed: true };   // legacy shape, no redeemedAt
+  const realSpend = { id: "jenn-real-1", label: "Pizza night", date: "2026-11-10", redeemed: true, redeemedAt: SPENT };
+  // Device A: an older version stamped its own cutoff (1 Oct) and has run since.
+  localStorage.clear(); store.migrate();
+  { const j = store.loadJourney(); j.xp = 100000;
+    j.prizeAmnesty = { v: 1, at: Date.parse("2026-10-01T12:00:00Z"), note: "" };
+    j.prizesWon = [realSpend, LEGACY]; store.saveJourney(j); }
+  store.migratePrizeAmnesty();
+  const snapA = store.journeySnapshot();
+  ok(store.loadJourney().prizeAmnesty.at === store.PRIZE_AMNESTY_AT, "an old per-device stamp is replaced by the fixed cutoff");
+  // Device B: fresh storage, boots on 8 Dec, then A's wallet arrives from the cloud.
+  // The test clock is pinned to September, so B's first pass is replayed at its
+  // real December time: the boot pass, then the pass after the cloud restore.
+  const DEC8 = Date.parse("2026-12-08T15:00:00Z");
+  localStorage.clear(); store.migrate();
+  { const j = store.loadJourney(); delete j.prizeAmnesty; store.saveJourney(j); }
+  store.migratePrizeAmnesty(DEC8);
+  // A legacy spend A has not forgiven yet arrives too: B's own pass must forgive it.
+  snapA.prizesWon = [...snapA.prizesWon, { id: "old-used-2", label: "Ice cream", date: "2026-08-15", redeemed: true }];
+  store.mergeCloudJourney(snapA);
+  store.migratePrizeAmnesty(DEC8);
+  const jB = store.loadJourney();
+  const real = jB.prizesWon.find(p => p.id === "jenn-real-1");
+  ok(real && real.redeemed === true, "a prize used after the amnesty stays used on a fresh device");
+  ok(!jB.prizesWon.some(p => p.id === "restored-jenn-real-1"), "and no available copy of it is issued");
+  ok(!(jB.voidedPrizeIds || []).includes("jenn-real-1"), "and it is not voided, so the other device keeps it too");
+  ok(jB.prizesWon.some(p => p.id === "restored-old-used-2" && !p.redeemed), "a legacy spend before the amnesty is still forgiven on a fresh device");
+  ok(/Prizes used from 2026-09-04 on stay used\./.test(jB.prizeAmnesty.note), "the grown-up note names the fixed cutoff: " + jB.prizeAmnesty.note);
+}
+
 /* --- 7. A patch whose record is gone lands nowhere --- */
 localStorage.clear(); store.migrate();
 store.saveSession(fullDay("2026-03-01T17:00:00.000Z", { mood: null }));

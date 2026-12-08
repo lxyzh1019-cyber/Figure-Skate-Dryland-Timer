@@ -1933,9 +1933,9 @@ export function restorePrize(prizeId_) {
    grown-up can decide one at a time.
 
    An adult has decided for all of them at once. THE RULE, and it is the whole
-   rule: every redemption that happened BEFORE the moment this first ran is
-   forgiven, wherever it is later seen; anything redeemed after that moment is
-   hers to keep spent. That is what makes running it on every boot safe forever
+   rule: every redemption that happened BEFORE the fixed amnesty instant
+   (PRIZE_AMNESTY_AT, below) is forgiven, wherever it is later seen; anything
+   redeemed after it is hers to keep spent. That is what makes running it on every boot safe forever
    rather than a switch that keeps handing back prizes she really used.
 
    It cannot work by setting `redeemed: false` — the next sync from the other
@@ -1953,6 +1953,20 @@ export function restorePrize(prizeId_) {
    The wallet's SIZE is unchanged (one id swapped for one id), so the
    reconcileWallet trim never fires on account of this. */
 export const PRIZE_AMNESTY_VERSION = 1;
+
+/* THE CUTOFF IS ONE FIXED INSTANT, THE SAME ON EVERY DEVICE (Dec 2026).
+   It used to be stamped by each device on its own first pass, and that stamp
+   never travelled in the sync. So a device that started fresh — a new tablet,
+   cleared storage, a reinstall, a new profile — stamped "now", and forgave
+   every REAL spend made before that moment as soon as the other device's
+   wallet arrived. The voided ids then synced, and the used prizes came back as
+   available on both devices. Prizes she had already used reappeared.
+
+   The amnesty first shipped on 4 Sep 2026 (swim; skate on 14 Sep). Midnight of
+   the 4th, Edmonton time, is at or before every device's own first pass, so a
+   fixed cutoff here forgives the same legacy spends or fewer — never a spend
+   made after the amnesty existed. */
+export const PRIZE_AMNESTY_AT = Date.parse("2026-09-04T00:00:00-06:00");
 
 /* One prize whose label is being corrected at the same time, by adult request.
    The DRAW POOL in js/data.js is deliberately untouched: it already holds a
@@ -1972,13 +1986,14 @@ export function migratePrizeAmnesty(now = Date.now()) {
   const j = loadJourney();
   if (!j) return { restored: 0, relabelled: 0 };
 
-  // Stamped on the FIRST pass and never moved. Every later pass measures
-  // redemptions against this instant, which is what makes "before the amnesty"
-  // a fixed fact rather than a rolling window.
+  // Every pass, on every device, measures redemptions against the one fixed
+  // instant above — never against when THIS device first ran (see
+  // PRIZE_AMNESTY_AT). A stamp an earlier version wrote is overwritten with it.
   if (!j.prizeAmnesty || j.prizeAmnesty.v !== PRIZE_AMNESTY_VERSION) {
-    j.prizeAmnesty = { v: PRIZE_AMNESTY_VERSION, at: now, note: "" };
+    j.prizeAmnesty = { v: PRIZE_AMNESTY_VERSION, at: PRIZE_AMNESTY_AT, note: "" };
   }
-  const cutoff = Number(j.prizeAmnesty.at) || now;
+  j.prizeAmnesty.at = PRIZE_AMNESTY_AT;
+  const cutoff = PRIZE_AMNESTY_AT;
 
   const wallet = j.prizesWon || [];
   const voided = new Set((j.voidedPrizeIds || []).map(String));
@@ -2030,7 +2045,7 @@ export function migratePrizeAmnesty(now = Date.now()) {
        the Grown-up Zone renders this line. */
     j.prizeAmnesty.note = restored
       ? restored + " prize" + (restored === 1 ? " was" : "s were") + " made available again on "
-        + edmontonISO(now) + ". Prizes used after that stay used."
+        + edmontonISO(now) + ". Prizes used from " + edmontonISO(cutoff) + " on stay used."
       : j.prizeAmnesty.note;
     logEvent("prize_amnesty", { restored, relabelled });
   }
@@ -2824,7 +2839,8 @@ export function migrate() {
   /* Forgive every redemption that predates the amnesty. Runs here so an OFFLINE
      device gets its wallet back too, and again after the cloud restore resolves
      (see boot() in js/main.js) to catch spent prizes that arrive from the other
-     device. Both passes are safe: the cutoff is stamped once. */
+     device. Both passes are safe: the cutoff is one fixed instant on every
+     device (PRIZE_AMNESTY_AT). */
   migratePrizeAmnesty();
   const bootJourney = loadJourney();
   if (bootJourney) { reconcileWallet(bootJourney); saveJourney(bootJourney); }

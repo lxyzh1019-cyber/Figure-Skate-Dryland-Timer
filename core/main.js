@@ -1369,9 +1369,9 @@ export function settleBootstrap(restore) {
     settle(null);
   }).then(() => {
     /* A second amnesty pass, now that the other device's wallet has merged in:
-       prizes it still held as spent have only just arrived. The cutoff was
-       stamped on the first pass, so this forgives exactly the same set and
-       cannot reach anything redeemed since. */
+       prizes it still held as spent have only just arrived. The cutoff is one
+       fixed instant on every device (PRIZE_AMNESTY_AT), so this forgives
+       exactly the same set and cannot reach anything redeemed since. */
     try { migratePrizeAmnesty(); } catch (e) { console.warn("Prize amnesty skipped:", e); }
   }).finally(() => {
     // The XP total is rebuilt from the synced sources, and the gate may have
