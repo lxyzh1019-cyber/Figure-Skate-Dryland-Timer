@@ -113,6 +113,7 @@ export const GATE_REASON = {
   toggleSafetyVoice: "turn off the safety voice",
   reviewPrizes:   "review the prizes marked used",
   restorePrize:   "restore a prize the app marked used",
+  markPrizeUsed:  "mark a given-back prize as used",
   confirmRestore: "write a backup over her live history",
   toggleGate:     "change the jump-landing gate",
   toggleCoachVoice: "change the coaching settings",

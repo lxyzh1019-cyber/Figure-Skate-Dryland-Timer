@@ -418,7 +418,7 @@ const ARG = {
   setVoiceStyle: "fun", setVoiceSpeed: "normal", bumpRest: "exerciseRestSeconds|5|3|120",
   setLadderRung: "Box Jump|3", formCheckPass: "Dead Bug", formCheckFail: "Dead Bug",
   setStationStep: "front|3", approveStepUp: "front", declineStepUp: "front",
-  pickEngagement: "yes", restorePrize: "some-id", removePrizePoolItem: "0",
+  pickEngagement: "yes", restorePrize: "some-id", markPrizeUsed: "some-id", removePrizePoolItem: "0",
   pickAthlete: "someone-else", renameAthlete: "Hacked", nav: "grownup",
   rPickLight: "green", restoreBackup: null,
   // Round 16 PR 2: values that would really be saved.

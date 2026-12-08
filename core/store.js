@@ -1878,6 +1878,8 @@ export function redeemedPrizesForReview() {
     .map(p => ({
       id: String(p.id), label: p.label || p.name || "Prize",
       date: p.date || "", redeemedAt: redeemedAtOf(p) || 0,
+      // The day it was used, when the app recorded one (older prizes have none).
+      usedOn: Number.isFinite(p.redeemedAt) && p.redeemedAt > 0 ? edmontonISO(p.redeemedAt) : "",
       repairOf: p.repairOf || null
     }))
     .sort((a, b) => String(b.date).localeCompare(String(a.date)));
@@ -1919,6 +1921,59 @@ export function restorePrize(prizeId_) {
   saveJourney(syncPendingDraws(j));
   logEvent("prize_restored", { was: key, now: replacement.id });
   return { restored: true, id: replacement.id, was: key, label: replacement.label || "" };
+}
+
+/* ---- prizes the amnesty gave back: the grown-up's list (Dec 2026) ---------
+   Before the cutoff was fixed (see PRIZE_AMNESTY_AT), a device that started
+   fresh gave back prizes she had REALLY used, and the copy it issued dropped
+   the time of that use. Nobody remembers which ones they were, so the list
+   shows what the app can still prove, and a grown-up and the girls agree on
+   the rest together. Two facts survive on every amnesty copy ("restored-<id>"):
+
+     · it was EARNED on or after the cutoff — then it was used on or after the
+       cutoff too, and the amnesty never forgives that: given back by mistake;
+     · it REPLACES an earlier amnesty copy — that copy was made available when
+       the amnesty first ran, so its use came later: given back by mistake.
+
+   Anything else was earned before the cutoff and given back on purpose by
+   the September amnesty; whether it was used again since cannot be known.
+   A prize restored by hand (restorePrize) has a random id and is never listed. */
+function givenBackReason(p) {
+  if (String(p.repairOf || "").startsWith("restored-")) return "again";
+  const earned = typeof p.date === "string" ? p.date.slice(0, 10) : "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(earned) && earned >= edmontonISO(PRIZE_AMNESTY_AT)) return "late";
+  return "old";
+}
+export function givenBackPrizesForReview() {
+  const j = loadJourney() || {};
+  const order = { again: 0, late: 0, old: 1 };
+  return (j.prizesWon || [])
+    .filter(p => p && !p.redeemed && String(p.id).startsWith("restored-"))
+    .map(p => {
+      const reason = givenBackReason(p);
+      return { id: String(p.id), label: p.label || p.name || "Prize", date: p.date || "",
+               reason, provenUsed: reason !== "old" };
+    })
+    .sort((a, b) => (order[a.reason] - order[b.reason]) || String(b.date).localeCompare(String(a.date)));
+}
+
+/* Mark ONE available prize as used, decided by a grown-up with the girls. It
+   is locked at once — the five-minute undo is for her own mis-tap, not for
+   this — and it is stamped after the amnesty cutoff, so no amnesty pass can
+   give it back again. Redemption wins every wallet merge, so it holds on her
+   other device too. */
+export function markPrizeUsed(prizeId_) {
+  const j = loadJourney();
+  if (!j) return { marked: false, reason: "no-journey" };
+  const key = String(prizeId_);
+  const target = (j.prizesWon || []).find(p => p && String(p.id) === key);
+  if (!target) return { marked: false, reason: "not-found" };
+  if (target.redeemed) return { marked: false, reason: "already-used" };
+  const at = Math.max(PRIZE_AMNESTY_AT, Date.now() - REDEEM_UNDO_MS - 1000);
+  j.prizesWon = j.prizesWon.map(p => String(p.id) === key ? { ...p, redeemed: true, redeemedAt: at } : p);
+  saveJourney(syncPendingDraws(j));
+  logEvent("prize_marked_used", { id: key, label: target.label || "" });
+  return { marked: true, id: key, label: target.label || "" };
 }
 
 /* ============================================================

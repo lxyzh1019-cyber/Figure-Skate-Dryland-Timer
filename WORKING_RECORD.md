@@ -486,3 +486,4 @@ Deviation audit follow-ups F1–F4 (approved 2026-12-07): Other clip chip label,
 
 ## Round 2026-12-08 — Prize amnesty cutoff fixed (shared core)
 Problem, fix, proof and the open item live in the swim record (Swimming-Dryland-Timer WORKING_RECORD.md, "Prize amnesty cutoff fixed"). Same `core/` here on branch `claude/prize-redemption-history-pg8eq9`; sw.js v36 → v37. Skate's amnesty first shipped 14 Sep; the shared fixed cutoff of 4 Sep forgives fewer here, never more.
+Given-back prize list with "Mark used" added in the same round (same `core/`); details in the swim record.

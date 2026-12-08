@@ -36,7 +36,7 @@ import { loadSessions, loadDayProgress } from "./store.js";
 import { setStationStep as storeSetStationStep, askStepUp, answerStepUp } from "./store.js";
 import { saveSplitCheck as storeSaveSplitCheck, markReportSent } from "./store.js";
 import * as video from "./video.js";
-import { loadGate, saveGate, loadLadderRungs, saveLadderRungs, loadTracker, saveTracker, getCurrentTrackerWeek, setEngagementPick, switchProfile, addProfile, renameProfile, activeProfileId, LS_SESSIONS, recordFormVerdict, repairPrizeWallet, redeemedPrizesForReview, restorePrize } from "./store.js";
+import { loadGate, saveGate, loadLadderRungs, saveLadderRungs, loadTracker, saveTracker, getCurrentTrackerWeek, setEngagementPick, switchProfile, addProfile, renameProfile, activeProfileId, LS_SESSIONS, recordFormVerdict, repairPrizeWallet, redeemedPrizesForReview, restorePrize, markPrizeUsed } from "./store.js";
 
 export const state = {
   nav: "today",                 // 'today' | 'progress' | 'grownup'
@@ -974,6 +974,17 @@ Object.assign(RAW, {
       ? "Restored “" + (r.label || "that prize") + "”. It is available again on every device, and the corrupted copy can't come back."
       : r.reason === "not-redeemed" ? "That prize was already available — nothing to restore."
       : "Couldn't find that prize to restore.";
+    render();
+  },
+  /* A prize the app gave back by mistake, marked used again by a grown-up
+     with the girls, from the list in the prize review. */
+  markPrizeUsed(arg) {
+    const r = markPrizeUsed(arg);
+    publishJourney();
+    state.walletRepairNote = r.marked
+      ? "Marked “" + (r.label || "that prize") + "” as used, on every device."
+      : r.reason === "already-used" ? "That prize is already marked used."
+      : "Couldn't find that prize.";
     render();
   },
   setGsScope(arg) { state.gsScope = arg; render(); },

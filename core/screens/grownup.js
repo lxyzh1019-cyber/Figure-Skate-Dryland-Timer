@@ -804,7 +804,24 @@ function settingsTab(vm) {
         ${vm.walletRepairNote ? `<div style="margin-top:8px;font-size:13px;font-weight:800;color:var(--mint-ink);background:var(--mint-wash);border-radius:12px;padding:9px 12px;line-height:1.45;">${escapeHtml(vm.walletRepairNote)}</div>` : ""}
         ${vm.prizeReviewOpen ? `
         <div style="margin-top:10px;border:2px solid var(--hairline);border-radius:12px;padding:10px 12px;">
-          <div style="font-size:13px;font-weight:900;color:var(--ink-soft);line-height:1.45;margin-bottom:8px;">These prizes are marked used. The app can't tell which she actually spent, so it won't guess — restore only the ones you know are wrong.</div>
+          ${(() => {
+            const row = p => `
+          <div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--hairline);">
+            <div style="flex:1;min-width:0;">
+              <div style="font-weight:900;font-size:14px;color:var(--ink);">${escapeHtml(p.label)}</div>
+              <div style="font-size:13px;font-weight:800;color:var(--ink-soft);">${escapeHtml(p.dateLine)}</div>
+              <div style="font-size:13px;font-weight:700;color:var(--ink-soft);line-height:1.4;">${escapeHtml(p.reasonLine)}</div>
+            </div>
+            <button type="button" data-action="markPrizeUsed" data-arg="${escapeHtml(p.id)}" style="${kidButton("neutral", { minH: 48, px: 15 })}padding:0 14px;">Mark used</button>
+          </div>`;
+            const proven = vm.givenBackPrizes.filter(p => p.provenUsed);
+            const unknown = vm.givenBackPrizes.filter(p => !p.provenUsed);
+            const head = t => `<div style="font-size:13px;font-weight:900;color:var(--ink);line-height:1.45;margin:8px 0 4px;">${t}</div>`;
+            return (proven.length ? head("Used, then given back by mistake (" + proven.length + ")") + proven.map(row).join("") : "")
+              + (unknown.length ? head("Given back in September — used since? (" + unknown.length + ")") + unknown.map(row).join("") : "");
+          })()}
+          <div style="font-size:13px;font-weight:900;color:var(--ink);line-height:1.45;margin:8px 0 4px;">Marked used</div>
+          <div style="font-size:13px;font-weight:700;color:var(--ink-soft);line-height:1.45;margin-bottom:4px;">The app can't tell which of these she actually spent, so it won't guess. Restore only the ones you know are wrong.</div>
           ${vm.noRedeemedPrizes ? `<div style="font-size:13px;font-weight:800;color:var(--ink-soft);">No prizes are marked used.</div>` : ""}
           ${vm.redeemedPrizes.map(p => `
           <div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--hairline);">

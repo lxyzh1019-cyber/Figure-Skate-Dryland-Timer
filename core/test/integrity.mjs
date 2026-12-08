@@ -146,6 +146,54 @@ ok(labels["new-1"] === "Stay up 20 min later", "a prize drawn after it keeps the
   ok(/Prizes used from 2026-09-04 on stay used\./.test(jB.prizeAmnesty.note), "the grown-up note names the fixed cutoff: " + jB.prizeAmnesty.note);
 }
 
+/* --- 6c. The grown-up's list of prizes the app gave back, and Mark used ---
+   The copy dropped the time of use, so the list shows what can still be proved:
+   earned on/after the cutoff, or a copy of a copy, was used and given back by
+   mistake; an older prize given back in September cannot be known. */
+{
+  localStorage.clear(); store.migrate();
+  { const j = store.loadJourney(); j.xp = 100000;
+    j.prizesWon = [
+      { id: "restored-jenn-late", label: "Pizza night", date: "2026-10-12", redeemed: false, repairOf: "jenn-late" },
+      { id: "restored-restored-old-a", label: "Movie night", date: "2026-07-01", redeemed: false, repairOf: "restored-old-a" },
+      { id: "restored-old-b", label: "Ice cream", date: "2026-08-15", redeemed: false, repairOf: "old-b" },
+      { id: "jenn-hand-1", label: "Skip a chore", date: "2026-11-01", redeemed: false, repairOf: "restored-x" },   // restored by hand
+      { id: "jenn-new-1", label: "Board game", date: "2026-11-30", redeemed: false },
+      { id: "jenn-used-1", label: "Bike ride", date: "2026-11-02", redeemed: true, redeemedAt: Date.parse("2026-11-20T18:00:00Z") }
+    ];
+    store.saveJourney(j); }
+  const list = store.givenBackPrizesForReview();
+  const byId = Object.fromEntries(list.map(p => [p.id, p]));
+  ok(list.length === 3, "only the amnesty's copies are listed (not a hand restore, a new prize or a used one): " + list.map(p => p.id));
+  ok(byId["restored-jenn-late"].provenUsed && byId["restored-jenn-late"].reason === "late", "earned after the cutoff: proven used");
+  ok(byId["restored-restored-old-a"].provenUsed && byId["restored-restored-old-a"].reason === "again", "a copy of a copy: proven used");
+  ok(!byId["restored-old-b"].provenUsed, "an older prize given back in September: cannot be known");
+  ok(!list[list.length - 1].provenUsed, "proven ones are listed first");
+  const used = store.redeemedPrizesForReview().find(p => p.id === "jenn-used-1");
+  ok(used && used.usedOn === "2026-11-20", "a used prize shows the day it was used: " + (used && used.usedOn));
+
+  const r = store.markPrizeUsed("restored-jenn-late");
+  const marked = store.loadJourney().prizesWon.find(p => p.id === "restored-jenn-late");
+  ok(r.marked && marked.redeemed === true, "Mark used marks it used");
+  ok(!store.prizeUndoOpen(marked), "and locks it at once — no undo for her to tap");
+  ok(marked.redeemedAt >= store.PRIZE_AMNESTY_AT, "stamped after the cutoff");
+  ok(store.markPrizeUsed("restored-jenn-late").reason === "already-used", "a second tap changes nothing");
+  ok(store.markPrizeUsed("nope").marked === false, "an unknown id is refused");
+  ok(!store.givenBackPrizesForReview().some(p => p.id === "restored-jenn-late"), "and it leaves the given-back list");
+  store.migratePrizeAmnesty(Date.parse("2026-12-08T15:00:00Z"));
+  ok(store.loadJourney().prizesWon.find(p => p.id === "restored-jenn-late").redeemed === true,
+     "an amnesty pass does not give it back again");
+  // The other device still holds the available copy: redemption wins the merge.
+  const snap = store.journeySnapshot();
+  localStorage.clear(); store.migrate();
+  { const j = store.loadJourney(); j.xp = 100000;
+    j.prizesWon = [{ id: "restored-jenn-late", label: "Pizza night", date: "2026-10-12", redeemed: false, repairOf: "jenn-late" }];
+    store.saveJourney(j); }
+  store.mergeCloudJourney(snap);
+  ok(store.loadJourney().prizesWon.find(p => p.id === "restored-jenn-late").redeemed === true,
+     "and her other device shows it used after the next sync");
+}
+
 /* --- 7. A patch whose record is gone lands nowhere --- */
 localStorage.clear(); store.migrate();
 store.saveSession(fullDay("2026-03-01T17:00:00.000Z", { mood: null }));

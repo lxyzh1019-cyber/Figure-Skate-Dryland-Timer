@@ -19,7 +19,7 @@
 import { STEPS } from "../data.js";
 import { loadStationSteps, STEP_MAX } from "../store.js";
 import { DAYS, WEEK_ORDER, DAY_SHORT, STANDING_RULES, ENGAGEMENT_SYSTEMS, TOP7, TOP7_OF, PRIZE_POOL, BLOCK_LABEL, BLOCK_ORDER, BODY_ZONES, videoSearchUrl, fmtXp, doseLines } from "../data.js";
-import { redeemedPrizesForReview, allPlanMoves } from "../store.js";
+import { redeemedPrizesForReview, givenBackPrizesForReview, allPlanMoves } from "../store.js";
 import { ATHLETE_DEFAULT, CSV_FILE_PREFIX, FEATURES } from "../sport.js";
 import { gateUnlocked, GATE_REASON } from "../gate.js";
 import { passkeySupported, hasPasskey } from "../passkey.js";
@@ -1225,7 +1225,19 @@ export function buildGrownupVM(state) {
     prizeReviewOpen: !!state.prizeReviewOpen,
     redeemedPrizes: (state.prizeReviewOpen ? redeemedPrizesForReview() : []).map(p => ({
       id: p.id, label: p.label,
-      dateLine: "Earned " + (p.date || "—") + (p.repairOf ? " · restored copy" : "")
+      dateLine: "Earned " + (p.date || "—") + " · " + (p.usedOn ? "used " + p.usedOn : "used, date not recorded")
+        + (p.repairOf ? " · restored copy" : "")
+    })),
+    /* Prizes the app gave back (Dec 2026): what it can prove was used, and
+       what it cannot — so a grown-up and the girls can agree, prize by prize. */
+    givenBackPrizes: (state.prizeReviewOpen ? givenBackPrizesForReview() : []).map(p => ({
+      id: p.id, label: p.label, provenUsed: p.provenUsed,
+      dateLine: "Earned " + (p.date || "—"),
+      reasonLine: p.reason === "late"
+        ? "Earned after 4 Sep 2026, so it was used after the give-back date. The app gave it back by mistake."
+        : p.reason === "again"
+        ? "Given back once in September, then used. The app gave it back a second time by mistake."
+        : "Earned before 4 Sep 2026 and given back on purpose in September. The app can't tell if it was used since."
     })),
     noRedeemedPrizes: state.prizeReviewOpen && redeemedPrizesForReview().length === 0,
     pendingRestore: state.pendingRestore
