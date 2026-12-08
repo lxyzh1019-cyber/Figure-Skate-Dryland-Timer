@@ -813,11 +813,19 @@ ok(/CACHE_PREFIX/.test(swSrc) && /k\.startsWith\(CACHE_PREFIX\)/.test(swSrc),
       ["Superman Hold, Y Arms", "Superman Hold (Y arms)"],
       ["Towel Toe Curl, Sitting", "Towel Toe Curl (sitting)"]
     ];
-    const r9Strip = RETIRED_R9.flatMap(([, n]) => [n, n.split(" (")[0]]).map(low)
-      .sort((a, b) => b.length - a.length);
-    const r9In = (text) => { let t = low(text);
-      r9Strip.forEach(n => { t = t.split(n).join(" "); });
-      return RETIRED_R9.map(([o]) => low(o)).filter(o => new RegExp("(?<![\\w-])" + esc(o) + "(?![\\w-])").test(t)); };
+    /* The text is never cut: an old-name match passes only when it lies wholly
+       inside an occurrence of a new name (or its common part) in the same text.
+       So "Superman Hold, Y Arms" is caught even though "Superman Hold" is new. */
+    const r9New = [...new Set(RETIRED_R9.flatMap(([, n]) => [n, n.split(" (")[0]]).map(low))];
+    const spansOf = (t, n) => { const out = []; let i = t.indexOf(n);
+      while (i >= 0) { out.push([i, i + n.length]); i = t.indexOf(n, i + 1); } return out; };
+    const r9In = (text) => { const t = low(text);
+      const spans = r9New.flatMap(n => spansOf(t, n));
+      return RETIRED_R9.map(([o]) => low(o)).filter(o => {
+        const re = new RegExp("(?<![\\w-])" + esc(o) + "(?![\\w-])", "g"); let m;
+        while ((m = re.exec(t))) { const a = m.index, b = a + m[0].length;
+          if (!spans.some(([s, e]) => s <= a && b <= e)) return true; }
+        return false; }); };
     const r9Texts = [...texts, ...dayTexts, ...data.STANDING_RULES.map(r => ["standing rule", r]),
       ...data.MORNING.map(m => ["morning " + m.name, [m.name, m.cue].join(" ")])];
     const r9Hits = r9Texts.map(([where, t]) => [where, r9In(t)]).filter(([, hit]) => hit.length);
@@ -831,7 +839,10 @@ ok(/CACHE_PREFIX/.test(swSrc) && /k\.startsWith\(CACHE_PREFIX\)/.test(swSrc),
     same(r9Keys.length, 0, "Rev 9: no name-keyed table keeps a retired name" + (r9Keys.length ? " (" + r9Keys.join(", ") + ")" : ""));
     // One sample proves the check finds an old name and lets it stand inside its new name.
     ok(r9In("Drop Landing and Rebound").length === 1 && r9In("Drop Jump (Drop Landing and Rebound)").length === 0
-       && r9In("Lateral Crossover Skip").length === 0, "Rev 9: the retired-name check finds an old name and passes it inside its new name");
+       && r9In("Lateral Crossover Skip").length === 0
+       && r9In("Superman Hold, Y Arms").length === 1 && r9In("Side Plank with Band, Top-Leg Lift").length === 1
+       && r9In("Front Split, Left Leg Forward").length === 1,
+       "Rev 9: the retired-name check finds an old name (also one that starts with a new name) and passes it inside its new name");
     const staleRules = data.STANDING_RULES.map(r => [r, oldIn(r).concat(
       (String(r).match(/\bgates?\b|coordination|jump rope|spin block/ig) || []).map(low))]).filter(([, hit]) => hit.length);
     same(staleRules.length, 0, "every standing rule is a rule of this week" +
