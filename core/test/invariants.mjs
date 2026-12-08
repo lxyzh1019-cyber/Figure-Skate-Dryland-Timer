@@ -743,7 +743,10 @@ ok(/CACHE_PREFIX/.test(swSrc) && /k\.startsWith\(CACHE_PREFIX\)/.test(swSrc),
        No quiz line, rank story or standing rule may use a retired week name
        ("Turn Jumps", "Nordic Lower") — unless that text is part of a week
        name she still runs ("Airplane" in "Airplane (Single-Leg Hip Hinge)"). */
-    const RETIRED_R8 = ["Side Shuffle", "Side Bound and Stick", "Side Lunge", "90/90", "Drop Landing from 20 cm",
+    /* Rev 9 (2026-12-08): "90/90" is the week's spelling again (your Rev 9
+       list, D1 A), so it left this list; the old "90-90 Hip Switch, …" names
+       are in RETIRED_R9 below. */
+    const RETIRED_R8 = ["Side Shuffle", "Side Bound and Stick", "Side Lunge", "Drop Landing from 20 cm",
       "Drop Landing and Bounce", "Dead Bug Ball Squeeze Hold", "Side Plank on the Knees", "Short Copenhagen Plank",
       "Prone Hold", "Prone Y Raise", "Prone Streamline Hold", "Slow Single-Leg Calf Raise", "Nordic Lower",
       "Turn Jumps", "Turn Jump", "Band Shoulder Turn-Out", "Band Shoulder Turn-In", "Band Toe Walk to the Side",
@@ -763,6 +766,72 @@ ok(/CACHE_PREFIX/.test(swSrc) && /k\.startsWith\(CACHE_PREFIX\)/.test(swSrc),
       (retired.length ? " (" + retired.map(([w, h]) => w + ": " + h.join(", ")).join("; ") + ")" : ""));
     const oldWeek = store.movePool().map(m => m.name).filter(n => retiredIn(n).length);
     same(oldWeek.length, 0, "Rev 8: the week runs no retired name" + (oldWeek.length ? " (" + oldWeek.join(", ") + ")" : ""));
+    /* Rev 9 (2026-12-08): the week takes common, YouTube-findable names. An
+       old name may appear only inside its own new name ("Crossover Skip" in
+       "Lateral Crossover Skip (Crossover Skip)"): every new name, and its
+       common part before the bracket, is taken out of the text first. */
+    const RETIRED_R9 = [
+      ["Kneeling Ankle Stretch", "Kneeling Shin Stretch (Kneeling Ankle Stretch)"],
+      ["Streamline Jumps", "Streamline Vertical Jump (Streamline Jumps)"],
+      ["Band Toe Walk Sideways", "Lateral Band Walk (Band Toe Walk Sideways)"],
+      ["Streamline Arch with Kicks", "Superman Flutter Kicks (streamline arch)"],
+      ["Standing Spiral, Reaching with a Bottle", "Off-Ice Spiral (reaching with a bottle)"],
+      ["Spin-Position Holds with Band: Upright, Sit, Camel", "Off-Ice Spin Positions (band: upright, sit, camel)"],
+      ["Half-Kneeling Hip Flexor Hold", "Half-Kneeling Hip Flexor Stretch (hold)"],
+      ["Standing Sleeper Stretch", "Sleeper Stretch at Wall (standing)"],
+      ["Crossover Skip", "Lateral Crossover Skip (Crossover Skip)"],
+      ["Drop Landing and Rebound", "Drop Jump (Drop Landing and Rebound)"],
+      ["Kneeling Backbend (Camel)", "Camel Pose (kneeling backbend)"],
+      ["90-90 Hip Switch to Stand, No Hands", "90/90 Hip Switch to Stand (no hands)"],
+      ["90-90 Hip Switch with Knee Turn-In", "90/90 Hip Switch with Knee Turn-In"],
+      ["90-90 Hip Switch, Hands on the Floor", "90/90 Hip Switch (hands on the floor)"],
+      ["90-90 Hip Switch, Lean Forward", "90/90 Hip Switch (lean forward)"],
+      ["90-90 Hip Switch, Lift the Back Knee", "90/90 Hip Switch (lift the back knee)"],
+      ["90-90 Hip Switch, No Hands", "90/90 Hip Switch (no hands)"],
+      ["Dead Bug, 1 L Bottle Overhead, Legs Take Turns", "Dead Bug (1 L bottle overhead, legs take turns)"],
+      ["Foam Roll Upper Back, Arms Overhead", "Foam Roll Upper Back (arms overhead)"],
+      ["Front Split, Left Leg Forward", "Front Split (left leg forward)"],
+      ["Front Split, Right Leg Forward", "Front Split (right leg forward)"],
+      ["Hollow Hold, Ball Between the Feet, Bottle Hugged to the Chest", "Hollow Body Hold (ball between the feet, bottle hugged to the chest)"],
+      ["Hollow Hold, Ball Between the Feet, Streamline Arms, Small Kicks", "Hollow Body Hold (ball between the feet, streamline arms, small kicks)"],
+      ["Lateral Lunge, Hands on a Box in Front", "Lateral Lunge (hands on a box in front)"],
+      ["Pallof Press, Out then Up", "Pallof Press (out then up)"],
+      ["Short-Lever Copenhagen Plank, Top Knee on a Bench", "Short-Lever Copenhagen Plank (top knee on a bench)"],
+      ["Side Plank with Band, Top-Leg Lift", "Side Plank with Band (top-leg lift)"],
+      ["Side Plank, Top Hand Holds a Bottle Up", "Side Plank (top hand holds a bottle up)"],
+      ["Single-Leg Balance, Eyes Closed", "Single-Leg Balance (eyes closed)"],
+      ["Single-Leg Balance, Eyes Open", "Single-Leg Balance (eyes open)"],
+      ["Single-Leg Balance, Head Turns", "Single-Leg Balance (head turns)"],
+      ["Single-Leg Bridge, Feet on a Step", "Single-Leg Bridge (feet on a step)"],
+      ["Single-Leg Calf Raise, Slow", "Single-Leg Calf Raise (slow)"],
+      ["Single-Leg Hip Thrust, Shoulders on the Couch, 2-s Hold", "Single-Leg Hip Thrust (shoulders on the couch, 2-s hold)"],
+      ["Split-Stance Pallof Press, Figure 8", "Split-Stance Pallof Press (figure 8)"],
+      ["Standing Calf Stretch, Hands on the Wall", "Standing Calf Stretch (hands on the wall)"],
+      ["Superman Hold, Arms by the Sides", "Superman Hold (arms by the sides)"],
+      ["Superman Hold, Streamline Arms", "Superman Hold (streamline arms)"],
+      ["Superman Hold, Streamline Arms, Small Kicks", "Superman Hold (streamline arms, small kicks)"],
+      ["Superman Hold, Y Arms", "Superman Hold (Y arms)"],
+      ["Towel Toe Curl, Sitting", "Towel Toe Curl (sitting)"]
+    ];
+    const r9Strip = RETIRED_R9.flatMap(([, n]) => [n, n.split(" (")[0]]).map(low)
+      .sort((a, b) => b.length - a.length);
+    const r9In = (text) => { let t = low(text);
+      r9Strip.forEach(n => { t = t.split(n).join(" "); });
+      return RETIRED_R9.map(([o]) => low(o)).filter(o => new RegExp("(?<![\\w-])" + esc(o) + "(?![\\w-])").test(t)); };
+    const r9Texts = [...texts, ...dayTexts, ...data.STANDING_RULES.map(r => ["standing rule", r]),
+      ...data.MORNING.map(m => ["morning " + m.name, [m.name, m.cue].join(" ")])];
+    const r9Hits = r9Texts.map(([where, t]) => [where, r9In(t)]).filter(([, hit]) => hit.length);
+    same(r9Hits.length, 0, "Rev 9: no quiz line, rank story, day card, rule or morning card uses a retired name" +
+      (r9Hits.length ? " (" + r9Hits.map(([w, h]) => w + ": " + h.join(", ")).join("; ") + ")" : ""));
+    const r9Week = store.movePool().map(m => m.name).filter(n => r9In(n).length);
+    same(r9Week.length, 0, "Rev 9: the week runs no retired name" + (r9Week.length ? " (" + r9Week.join(", ") + ")" : ""));
+    // Every name-keyed table follows the move: a key left on the old name is a lookup that silently misses.
+    const r9Keys = ["KID_COACHING", "EXERCISE_HOWTO", "RANK_LORE", "POSES", "PRONUNCIATION_MAP"]
+      .flatMap(m => Object.keys(data[m] || {}).filter(k => r9In(k).length).map(k => m + "[" + k + "]"));
+    same(r9Keys.length, 0, "Rev 9: no name-keyed table keeps a retired name" + (r9Keys.length ? " (" + r9Keys.join(", ") + ")" : ""));
+    // One sample proves the check finds an old name and lets it stand inside its new name.
+    ok(r9In("Drop Landing and Rebound").length === 1 && r9In("Drop Jump (Drop Landing and Rebound)").length === 0
+       && r9In("Lateral Crossover Skip").length === 0, "Rev 9: the retired-name check finds an old name and passes it inside its new name");
     const staleRules = data.STANDING_RULES.map(r => [r, oldIn(r).concat(
       (String(r).match(/\bgates?\b|coordination|jump rope|spin block/ig) || []).map(low))]).filter(([, hit]) => hit.length);
     same(staleRules.length, 0, "every standing rule is a rule of this week" +

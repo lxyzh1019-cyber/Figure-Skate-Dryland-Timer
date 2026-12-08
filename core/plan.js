@@ -581,6 +581,9 @@ export function stationMove(steps, key, step, base = {}) {
   return X({
     ...base, ...(lvl.base || {}),
     name: lvl.name,
+    // A step's own YouTube search name (Rev 9: "Drop Jump", not the bracketed
+    // old name). Left out, X() falls back to the full name as before.
+    searchableName: lvl.searchableName,
     cue: lvl.cue || def.tip || "",
     parentWatch: lvl.watch || def.watch || null,
     fix: lvl.fix || def.fix || null,

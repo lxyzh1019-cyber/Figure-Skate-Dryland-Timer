@@ -162,8 +162,12 @@ async function watch(target, { onLeadIn, voice = false } = {}) {
 
 /* ---- 5. What the coach says ---- */
 {
+  // The coach says a name through PRONUNCIATION_MAP ("90/90" is "ninety
+  // ninety"), so the line is found by the name as it is spoken.
+  const said = (n) => Object.entries(data.PRONUNCIATION_MAP || {}).reduce((s, [w, p]) =>
+    s.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), p), n);
   const lines = (target) => {
-    const i = spoken.findIndex(t => t.includes(target.ex.name));
+    const i = spoken.findIndex(t => t.includes(said(target.ex.name)));
     return i < 0 ? [] : spoken.slice(i);
   };
   spoken.length = 0;
