@@ -93,10 +93,10 @@ ok(main1 && main1.roundShort === "Round 1 of " + mainRounds, "the main set still
   engine.exitSession();
 }
 
-/* Step 2 moves: its dose keeps the clock and names the target; its line is said. */
+/* Step 2 moves: its dose names the clock its reps need and the target; its line is said. */
 const reach = STEPS.front.levels[1];
 const reachEx = stationMove(STEPS, "front", 2, { driver: "time", work: 40, dose: "40 s" });
-ok(reachEx.work === 40 && /^40 s · \d+ /.test(reachEx.dose), "step 2 keeps the 40 s clock and names its reps: " + reachEx.dose);
+ok(reachEx.work === 50 && /^50 s · \d+ /.test(reachEx.dose), "step 2 has the 50 s clock its reps need and names them: " + reachEx.dose);
 await runDay(2);
 ok(spoken.some(l => l.includes(reach.reset)), "step 2's line is said: " + reach.reset);
 store.setStationStep("front", 1);

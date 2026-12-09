@@ -364,7 +364,62 @@ export function X(o) {
   /* An open-ended timed move ("until tired", up to the clock): Done at any
      point after the first few seconds is the whole dose, not a ½. */
   if (o.openEnded) ex.openEnded = true;
+  /* A moving step with a rep target whose clock her answers can tune (see
+     tunedWork): `reps` is the whole count (both sides), `minRep` the fewest
+     seconds one clean rep can take. `start` is the clock the plan gave it. */
+  if (o.tune && driver === "time" && Number(o.tune.reps) > 0 && Number(o.tune.minRep) > 0)
+    ex.tune = { reps: Number(o.tune.reps), minRep: Number(o.tune.minRep), start: Number(o.work) };
   return ex;
+}
+
+/* HER ANSWERS TUNE THE CLOCK, NEVER THE REPS (owner, 9 Dec 2026).
+
+   A moving step's reps are set for the training effect. On the finish screen
+   she says how the clock went: "short" (ran out of time), "right", or "early"
+   (finished early and waited). Two same answers in a row move the clock 5 s
+   (5 s a side for a two-sided move); "right" clears the run. The clock never
+   drops below `minRep` seconds a rep, so rushing cannot shorten the work, and
+   never rises above 1.5 × the plan's clock. Answers are folded in order, so
+   the same answers always give the same clock. */
+export const TUNE_STEP = 5;
+export const TUNE_VOTES = ["short", "right", "early"];
+export function tuneBounds(ex) {
+  const t = ex && ex.tune;
+  if (!t) return null;
+  const sides = ex.eachSide ? 2 : 1;
+  const start = Math.round(t.start / sides);
+  const floor = Math.min(start, Math.ceil(t.reps * t.minRep / sides / TUNE_STEP) * TUNE_STEP);
+  const cap = Math.max(start, Math.floor(start * 1.5 / TUNE_STEP) * TUNE_STEP);
+  return { sides, start, floor, cap };
+}
+export function tunedWork(ex, votes) {
+  const b = tuneBounds(ex);
+  if (!b) return { work: ex ? ex.work : 0, changes: [] };
+  let side = b.start, run = null;
+  const changes = [];
+  (votes || []).forEach(v => {
+    const vote = v && v.vote;
+    if (vote === "right" || !TUNE_VOTES.includes(vote)) { run = null; return; }
+    if (run !== vote) { run = vote; return; }
+    run = null;
+    const to = Math.max(b.floor, Math.min(b.cap, side + (vote === "short" ? TUNE_STEP : -TUNE_STEP)));
+    if (to !== side) { changes.push({ day: v.day, from: side * b.sides, to: to * b.sides, vote }); side = to; }
+  });
+  return { work: side * b.sides, changes };
+}
+/* The same move on another clock: its dose ("50 s · 8 slow reps each side",
+   "30 s each side · 6 reps") and the seconds its tip names ("in 50 s",
+   "(30 s a side)") follow the new clock; the reps never change. */
+export function retimeMove(ex, work) {
+  if (!ex || ex.driver !== "time" || !(work > 0) || work === ex.work) return ex;
+  const sides = ex.eachSide ? 2 : 1;
+  const was = Math.round(ex.work / sides), now = Math.round(work / sides);
+  return {
+    ...ex, work,
+    dose: String(ex.dose || "").replace(new RegExp("^" + was + " s\\b"), now + " s"),
+    cue: String(ex.cue || "").replace(new RegExp("\\bin " + was + " s\\b", "g"), "in " + now + " s")
+      .replace(new RegExp("\\(" + was + " s a side\\)", "g"), "(" + now + " s a side)")
+  };
 }
 
 /* THE MOVE OF ONE ROUND. A station may name a different move per round
@@ -584,6 +639,8 @@ export function stationMove(steps, key, step, base = {}) {
     // A step's own YouTube search name (Rev 9: "Drop Jump", not the bracketed
     // old name). Left out, X() falls back to the full name as before.
     searchableName: lvl.searchableName,
+    // A moving step whose clock her finish-screen answers tune (see tunedWork).
+    tune: lvl.tune,
     cue: lvl.cue || def.tip || "",
     // A step's own spoken setup line ("Hold still. Squeeze the ball hard."):
     // said with the move's name, and when the move starts after a rest.

@@ -19,8 +19,9 @@ import { DAYS, BLOCK_ORDER, BLOCK_LABEL, LIGHT_ROUNDS, LIGHT_SESSION_POLICY, SID
 import { settings, configuredExerciseRest, configuredRoundRest, configuredSectionRest, saveSession, logEvent,
          loadDayProgress, saveDayProgress, clearDayProgress, gateLocked, creditValgusWeek, addSkipRecord,
          addXp, pendingDrawCount, claimSessionXp, athleteId, noteSessionXpAwarded, patchSession, sessionKey,
-         XP_VERSION, flaggedMoves, isAbnormalCheck, stampReadinessOutcome, loadSessions, stationStep } from "./store.js";
-import { spokenDose, exAtRound } from "./plan.js";
+         XP_VERSION, flaggedMoves, isAbnormalCheck, stampReadinessOutcome, loadSessions, stationStep,
+         stepClockVotes, voteStepClock as storeVoteStepClock } from "./store.js";
+import { spokenDose, exAtRound, tunedWork, retimeMove, TUNE_VOTES } from "./plan.js";
 import { speak, speakIfIdle, speakAndWait, interruptSpeech, cancelSpeech, nextEncouragement, beep, endBeep, playCue, ensureAudio, voiceOn, speakSafety } from "./audio.js";
 import { APP_ID, DAY_LOAD_FIELD, FEATURES } from "./sport.js";
 import { recoveryDoseSecs, refTime, edmontonISO, todayISODate, plural } from "./util.js";
@@ -304,7 +305,36 @@ export function stationAt(entry, step, tag = "") {
 export function resolveEntry(entry, bk) {
   if (!entry || !entry.station) return entry;
   const step = stepFor(entry.station);
-  return bk === "warmup" && WARMUP_ROUNDS > 1 ? stationAt(entry, step, "w") : stationAt(entry, step);
+  return bk === "warmup" && WARMUP_ROUNDS > 1 ? stationAt(entry, step, "w") : tunedMove(stationAt(entry, step));
+}
+
+/* A moving step on the clock her answers tuned (tunedWork in core/plan.js):
+   same reps, other seconds. One object per move and clock, so the session
+   compares the same move as the same object. */
+const _tunedMemo = new WeakMap();
+function tunedMove(ex) {
+  if (!ex || !ex.tune) return ex;
+  let work = ex.work;
+  try { work = tunedWork(ex, stepClockVotes(ex.station, ex.step, ex.tune.start)).work; } catch { return ex; }
+  if (work === ex.work) return ex;
+  let m = _tunedMemo.get(ex);
+  if (!m) { m = new Map(); _tunedMemo.set(ex, m); }
+  if (!m.has(work)) m.set(work, retimeMove(ex, work));
+  return m.get(work);
+}
+/* Her finish-screen answer for a moving step's clock: "short" (ran out of
+   time), "right" or "early" (finished early, waited). Tunes the next session. */
+export function voteStepClock(key, step, vote) {
+  if (!TUNE_VOTES.includes(vote)) return;
+  const n = Number(step) || 1;
+  // The move as today's session ran it: its plan clock is what the answer is about.
+  let ex = null;
+  (sess.circuits || []).forEach(c => (c.exercises || []).forEach(e => {
+    if (!ex && e && e.station === key && e.step === n && e.tune) ex = e;
+  }));
+  if (!ex) return;
+  storeVoteStepClock(key, n, ex.tune.start, vote, todayISODate());
+  notify("phase");
 }
 
 export function assembleCircuits(dayKey, light, opts = {}) {

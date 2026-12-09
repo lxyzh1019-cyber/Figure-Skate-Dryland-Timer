@@ -379,6 +379,29 @@ function stepAskCard(ask) {
     </div>`;
 }
 
+/* "Was the clock right?" (9 Dec 2026) — her answer per moving step tunes only
+   its clock for next time; the reps stay. No PIN, no XP. */
+function clockAskCard(ask) {
+  if (!ask) return "";
+  const row = m => `
+      <div style="display:flex;flex-direction:column;gap:6px;" data-clock-ask="${escapeHtml(m.key)}">
+        <div>
+          <span style="display:block;font-size:13px;font-weight:900;color:var(--ink-soft);text-transform:uppercase;letter-spacing:var(--ls-label);">${escapeHtml(m.label)}</span>
+          <span style="font-size:14px;font-weight:800;color:var(--ink);">${escapeHtml(m.name)}</span>
+          <span style="display:block;font-size:13px;font-weight:800;color:var(--aqua-ink);">${escapeHtml(m.dose)}</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">${m.opts.map(o => `
+          <button type="button" data-action="voteClock" data-arg="${escapeHtml(o.arg)}" aria-pressed="${o.picked ? "true" : "false"}" style="${o.style}">${o.icon} ${escapeHtml(o.label)}</button>`).join("")}
+        </div>
+      </div>`;
+  return `
+    <div style="display:flex;flex-direction:column;gap:12px;background:var(--surface);border-radius:var(--radius-lg);padding:16px 20px;box-shadow:var(--shadow-soft);max-width:600px;width:100%;box-sizing:border-box;text-align:left;" data-finish-clock-ask="1">
+      <div style="font-family:var(--font-display);font-weight:600;font-size:18px;color:var(--ink);">Was the clock right? ⏱️</div>
+      <div style="font-size:13px;font-weight:800;color:var(--ink-soft);line-height:1.4;">Your reps stay the same. Your answer sets the clock for next time.</div>
+      ${ask.moves.map(row).join("")}
+    </div>`;
+}
+
 /* Her send button (round 16 PR 2, D1), and the note that replaces it once tapped. */
 function reportSendCard(rs) {
   if (!rs) return "";
@@ -485,6 +508,7 @@ function completeScreen(vm) {
       </div>` : ""}
       <button type="button" data-action="startQuizDeck" style="align-self:flex-start;display:flex;align-items:center;gap:8px;${kidButton("neutral")}padding:0 18px;">🧠 Try the full Quiz Deck (8 moves)</button>
     </div>` : ""}
+${clockAskCard(vm.clockAsk)}
 ${stepAskCard(vm.stepAsk)}
 ${reportSendCard(vm.reportSend)}
     ${kidLine ? `

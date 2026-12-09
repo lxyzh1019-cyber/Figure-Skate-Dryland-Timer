@@ -405,16 +405,22 @@ const SPORT_STRETCH = "Camel Pose (kneeling backbend)";
   };
   Object.entries(HOLD_SEARCH).forEach(([n, q]) => ok(data.videoSearchQuery({ name: n }) === q, "Clear steps: " + n + " searches for the hold: " + q));
   const S = data.STEPS, sm = (k, i) => data.stationMove(S, k, i, { driver: "time", work: 40, dose: "40 s" });
-  const MOVING = [["front", 2, "40 s · 8 slow reps each side"], ["front", 3, "40 s · 8 slow reps each side"],
-    ["front", 4, "40 s · 8 slow reps each leg"], ["hip", 2, "40 s · 8 slow marches each side"],
-    ["hip", 3, "20 s each side · 6 slow reps"], ["hip", 4, "20 s each side · 6 slow reps"],
-    ["hip", 5, "20 s each side · 4 reps, 2-s hold"], ["twist", 3, "20 s each side · 6 slow reps"],
-    ["sideplank", 3, "20 s each side · 6 slow lifts"]];
-  MOVING.forEach(([k, i, d]) => {
+  /* Reps are set for the effect and the clock fits them (owner, 9 Dec 2026
+     evening): Dead Bug reaches 50 s, Hip Thrust 6 a side in 30 s a side,
+     Pallof out-then-up 25 s a side. Each moving step can be tuned by her answers. */
+  const MOVING = [["front", 2, "50 s · 8 slow reps each side", 50], ["front", 3, "50 s · 8 slow reps each side", 50],
+    ["front", 4, "50 s · 8 slow reps each leg", 50], ["hip", 2, "40 s · 8 slow marches each side", 40],
+    ["hip", 3, "20 s each side · 6 slow reps", 40], ["hip", 4, "20 s each side · 6 slow reps", 40],
+    ["hip", 5, "30 s each side · 6 reps, 2-s hold", 60], ["twist", 3, "25 s each side · 6 slow reps", 50],
+    ["sideplank", 3, "20 s each side · 6 slow lifts", 40]];
+  MOVING.forEach(([k, i, d, w]) => {
     const m = sm(k, i);
-    ok(m.dose === d && m.work === 40, "Clear steps: " + m.name + " keeps the 40 s clock and says " + d + " (" + m.dose + ")");
+    ok(m.dose === d && m.work === w, "Clear steps: " + m.name + " has a " + w + " s clock and says " + d + " (" + m.dose + ", " + m.work + ")");
     const n = (d.match(/· (\d+)/) || [])[1];
-    ok(n && m.cue.startsWith(n + " ") && m.reset.includes(n === "4" ? "4" : n), "Clear steps: " + m.name + " — tip and voice name the " + n + " reps");
+    ok(n && m.cue.startsWith(n + " ") && m.reset.includes(n), "Clear steps: " + m.name + " — tip and voice name the " + n + " reps");
+    ok(m.tune && m.tune.start === w, "Clear steps: " + m.name + " — her answers can tune its clock");
+    const secs = (m.dose.match(/^(\d+) s/) || [])[1];
+    ok(new RegExp("\\b" + secs + " s\\b").test(m.cue), "Clear steps: " + m.name + " — the tip names the same seconds as the clock (" + secs + " s)");
   });
   ["front", "hip", "twist"].forEach(k => ok(/HOLD STILL/.test(sm(k, 1).cue) && /hold still/i.test(sm(k, 1).reset), "Clear steps: " + sm(k, 1).name + " says HOLD STILL"));
   const warm = new Map(store.allPlanMoves().map(([, ex]) => [ex.station || ex.name, ex]));

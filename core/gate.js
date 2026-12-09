@@ -75,6 +75,9 @@ export const UNGATED_ACTIONS = [
   "reflectNext", "quizPick", "exitSession", "toggleMoveReview",
   // her ask to step up (round 16): stores an ask, changes no step, pays nothing
   "toggleStepAsk", "sendStepAsk",
+  // her answer "Was the clock right?" (9 Dec 2026): tunes only a moving step's
+  // clock, 5 s at a time between a floor and a cap; never the reps, pays nothing
+  "voteClock",
   // round 16 PR 2 (D1): she sends the week's report to a grown-up — it opens
   // her mail app with the report written out, and marks the week sent
   "sendWeeklyReport",

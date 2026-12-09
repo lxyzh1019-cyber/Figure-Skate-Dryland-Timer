@@ -889,7 +889,7 @@ function coachingTab(vm) {
       </div>`)}
     ${card(`
       ${secTitle("Station steps" + (c.stepAsks ? " · " + c.stepAsks + " ask" + (c.stepAsks === 1 ? "" : "s") : ""))}
-      <div style="font-size:13px;color:var(--ink-soft);margin:4px 0 12px;line-height:1.3;">Step 1 → 5 for each movement. The session shows her step; warm-up round 1 is one step lower. The app never changes a step by itself.</div>
+      <div style="font-size:13px;color:var(--ink-soft);margin:4px 0 12px;line-height:1.3;">Step 1 → 5 for each movement. The session shows her step; warm-up round 1 is one step lower. The app never changes a step by itself. On a moving step, her finish-screen answers tune only the clock, 5 s at a time; the reps stay.</div>
       <div style="display:flex;flex-direction:column;gap:12px;">
         ${c.stepRows.map(r => `
           <div style="display:flex;flex-direction:column;gap:6px;" data-station-step="${esc(r.key)}">
@@ -900,6 +900,11 @@ function coachingTab(vm) {
               </span>
               <div style="display:flex;gap:6px;">${[1, 2, 3, 4, 5].map(l => rungBtn(r.key, l, r.level, "setStationStep")).join("")}</div>
             </div>
+            ${r.clock ? `
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;" data-step-clock="${esc(r.key)}">
+              <span style="flex:1;min-width:160px;font-size:13px;font-weight:800;color:var(--ink-soft);line-height:1.35;">${esc(r.clock)}</span>
+              ${r.clockReset ? `<button type="button" data-action="resetStepClock" data-arg="${esc(r.clockReset.arg)}" style="${kidButton("neutral", { minH: 44, px: 13 })}padding:0 12px;">${esc(r.clockReset.label)}</button>` : ""}
+            </div>` : ""}
             ${r.ask ? `
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--sun-wash);border-radius:var(--radius-md);padding:8px 12px;" data-step-ask-row="${esc(r.key)}">
               <span style="flex:1;min-width:160px;font-size:14px;font-weight:900;color:var(--sun-ink);">🙋 ${esc(r.ask)}</span>

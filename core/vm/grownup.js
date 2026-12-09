@@ -17,7 +17,7 @@
    ============================================================ */
 
 import { STEPS } from "../data.js";
-import { loadStationSteps, STEP_MAX } from "../store.js";
+import { loadStationSteps, STEP_MAX, stepClockState } from "../store.js";
 import { DAYS, WEEK_ORDER, DAY_SHORT, STANDING_RULES, ENGAGEMENT_SYSTEMS, TOP7, TOP7_OF, PRIZE_POOL, BLOCK_LABEL, BLOCK_ORDER, BODY_ZONES, videoSearchUrl, fmtXp, doseLines } from "../data.js";
 import { redeemedPrizesForReview, givenBackPrizesForReview, allPlanMoves } from "../store.js";
 import { ATHLETE_DEFAULT, CSV_FILE_PREFIX, FEATURES } from "../sport.js";
@@ -1087,9 +1087,28 @@ export function buildGrownupVM(state) {
     const asked = !!stepStore.asks[key] && level < STEP_MAX;
     return { key, label: STEPS[key].label, level,
       name: (STEPS[key].levels[level - 1] || {}).name || STEPS[key].label,
-      ask: asked ? kidName + " asks: level " + level + " → " + (level + 1) : "" };
+      ask: asked ? kidName + " asks: level " + level + " → " + (level + 1) : "",
+      ...clockRow(key, level) };
   });
   const stepAsks = stepRows.filter(r => r.ask).length;
+  /* A moving step's clock (9 Dec 2026): her finish-screen answers tune it 5 s
+     at a time; the reps never change. The row says the clock now, the plan's,
+     and the last change with its reason; "Back to N s" undoes her answers. */
+  function clockRow(key, level) {
+    let c = null;
+    try { c = stepClockState(key, level); } catch { c = null; }
+    if (!c) return {};
+    const per = n => Math.round(n / c.sides) + " s" + (c.sides > 1 ? " a side" : "");
+    const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const day = d => { const [, m, dd] = String(d || "").split("-"); return Number(dd) + " " + (MON[Number(m) - 1] || ""); };
+    const last = c.changes[c.changes.length - 1];
+    const why = last ? " · " + day(last.day) + ": " + (last.vote === "short" ? "ran out of time" : "finished early") + " twice → " + per(last.to) : "";
+    return {
+      clock: "⏱️ Clock " + per(c.work) + (c.work !== c.start ? " (plan " + per(c.start) + ")" : "") + why
+        + (c.changes.length > 1 ? " · " + c.changes.length + " changes" : ""),
+      clockReset: c.work !== c.start ? { arg: key + "|" + level, label: "Back to " + per(c.start) } : null
+    };
+  }
   const tracker = loadTracker();
   const trackerWeek = getCurrentTrackerWeek();
   const prFields = WEEK_ORDER.filter(k => DAYS[k].prSentinel).map(k => ({

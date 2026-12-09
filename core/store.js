@@ -8,6 +8,7 @@ import { DAY_MS, todayISODate, edmontonISO, edmontonWeekISODates } from "./util.
 import { STORAGE_KEYS as K, ATHLETE_DEFAULT, LEGACY_ATHLETE, BACKUP_APP, LORE_TRANSFER_FIELD, COPY } from "./sport.js";
 export { LEGACY_ATHLETE, BACKUP_APP };
 import { DAYS, PRIZE_POOL, levelCost, LADDER, RANK_LORE, VALGUS_FLOOR, TRAINING_QS, KID_COACHING, SESSION_QUIZ, STEPS, MORNING, entryVariants } from "./data.js";
+import { tunedWork } from "./plan.js";
 import { outcomeOf, deriveSessionOutcome, OUTCOME_VERSION, roundPayCredit, workoutDate,
          dayRecords, scheduleStreak, longestScheduleStreak } from "./outcome.js";
 
@@ -825,7 +826,8 @@ const STEP_LOG_CAP = 200;
 function readSteps() {
   const v = readStorage(LS_STEPS, null);
   return { levels: { ...((v && v.levels) || {}) }, asks: { ...((v && v.asks) || {}) },
-           log: Array.isArray(v && v.log) ? v.log.slice() : [] };
+           log: Array.isArray(v && v.log) ? v.log.slice() : [],
+           clocks: { ...((v && v.clocks) || {}) } };
 }
 function logStep(s, key, from, to, kind, at = new Date().toISOString()) {
   s.log.push({ at, key, from, to, kind });
@@ -855,6 +857,45 @@ export function askStepUp(keys, at = new Date().toISOString()) {
     const cur = levelOf(s, k);
     if (cur < STEP_MAX) { s.asks[k] = at; logStep(s, k, cur, cur + 1, "asked", at); }
   });
+  writeStorage(LS_STEPS, s);
+}
+/* HER CLOCK ANSWERS (9 Dec 2026). A moving step's reps are fixed; her
+   finish-screen answers tune only its clock (tunedWork in core/plan.js).
+   Kept in the same record, so backup and profiles carry them:
+   clocks: { "hip|5": { start: 60, votes: [{ day: "2026-12-09", vote: "short" }] } }.
+   One answer per day per step: a second tap that day replaces the first.
+   Answers given against another plan clock (`start` changed) no longer count. */
+const CLOCK_VOTE_CAP = 60;
+const clockKey = (key, step) => key + "|" + step;
+export function stepClockVotes(key, step, start) {
+  const c = readSteps().clocks[clockKey(key, step)];
+  return c && c.start === start && Array.isArray(c.votes) ? c.votes.slice() : [];
+}
+export function voteStepClock(key, step, start, vote, day) {
+  if (!key || !(Number(step) > 0) || !(start > 0) || !day) return;
+  const s = readSteps();
+  const k = clockKey(key, step);
+  const old = s.clocks[k];
+  const votes = old && old.start === start && Array.isArray(old.votes) ? old.votes.filter(v => v && v.day !== day) : [];
+  votes.push({ day, vote });
+  votes.sort((x, y) => (x.day < y.day ? -1 : x.day > y.day ? 1 : 0));
+  s.clocks[k] = { start, votes: votes.slice(-CLOCK_VOTE_CAP) };
+  writeStorage(LS_STEPS, s);
+}
+/* What the Grown-up Zone shows for a step's clock: the plan's clock, the one
+   her answers set, and each change with its day — null for a step with no
+   tunable clock. */
+export function stepClockState(key, step) {
+  const hit = allPlanMoves().find(([, ex]) => ex && ex.station === key && ex.step === step && ex.tune);
+  if (!hit) return null;
+  const ex = hit[1];
+  const t = tunedWork(ex, stepClockVotes(key, step, ex.tune.start));
+  return { start: ex.tune.start, work: t.work, sides: ex.eachSide ? 2 : 1, changes: t.changes };
+}
+export function resetStepClock(key, step) {
+  const s = readSteps();
+  if (!s.clocks[clockKey(key, step)]) return;
+  delete s.clocks[clockKey(key, step)];
   writeStorage(LS_STEPS, s);
 }
 export function answerStepUp(key, approve) {
