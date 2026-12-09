@@ -50,7 +50,20 @@ const runDay = async (frontStep) => {
   return screens;
 };
 
+/* A step's spoken line never contradicts its count: a step counted with a hold
+   (Drop Jump: "Up / Hold / Down") says the hold. */
+Object.entries(STEPS).forEach(([k, def]) => def.levels.forEach((l, i) => {
+  const m = stationMove(STEPS, k, i + 1, (data.DAYS && Object.values(data.DAYS).flatMap(d => Object.values(d.blocks || {}).flat())
+    .find(e => e && e.station === k) || {}).base || {});
+  const holdSecs = m.prescription && m.prescription.holdSeconds;
+  if (l.reset && holdSecs) ok(/hold/i.test(l.reset) && !/no pause/i.test(l.reset),
+    l.name + ": counted with a " + holdSecs + " s hold, and its line says the hold: " + l.reset);
+}));
+
 let screens = await runDay(1);
+/* After a rest that ran out, "Go" comes at the END of the hold's line, never before it. */
+const at = spoken.findIndex(l => l.includes(hold.reset));
+ok(at > 0 && spoken[at - 1] !== "Go" && /Go\.$/.test(spoken[at]), "the hold's line ends with Go, and no Go comes before it: " + spoken[at - 1] + " | " + spoken[at]);
 const mainRounds = Math.max(...screens.filter(s => s.block === "main").map(s => s.rounds));
 const saidHint = spoken.filter(l => l.includes(hold.reset)).length;
 ok(saidHint >= mainRounds, "the coach says \"" + hold.reset + "\" every round (" + saidHint + " of " + mainRounds + ")");
@@ -66,6 +79,19 @@ for (let r = 1; r <= warmRounds; r++) {
 }
 const main1 = screens.find(s => s.block === "main" && s.round === 1);
 ok(main1 && main1.roundShort === "Round 1 of " + mainRounds, "the main set still names its round: " + (main1 && main1.roundShort));
+
+/* A resumed warm-up split into its leftover round and the rest still counts the whole block. */
+{
+  const base = { ...engine.sess };
+  const c1 = { ...base.circuits.find(c => c.block === "warmup"), rounds: 1, roundBase: 1 };
+  const c2 = { ...c1, roundBase: 2 };
+  Object.assign(engine.sess, { circuits: [c1, c2, ...base.circuits.filter(c => c.block !== "warmup")], ci: 0, ei: 0, round: 1,
+    phase: "work", currentEx: c1.exercises[0], running: true });
+  let label = "";
+  try { label = svm.buildSessionVM({ inSession: true, isWide: true, detailOverlay: false, detailEx: null }).roundShort; } catch (e) { label = "error: " + e.message; }
+  ok(label === "Round 1 of 2", "a resumed warm-up's leftover round still says Round 1 of 2: " + label);
+  engine.exitSession();
+}
 
 /* Step 2 moves: its dose keeps the clock and names the target; its line is said. */
 const reach = STEPS.front.levels[1];

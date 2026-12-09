@@ -450,9 +450,11 @@ export function buildSessionVM(state) {
      2 rounds) names its round too: the coach says "Round 1 done", so the screen
      has to say which round she is in. Its count is its own, not the day's main
      rounds; a resumed sitting's first round starts at roundBase. */
-  const ownBase = Number(circuit.roundBase);
+  // A resumed sitting splits a block into circuits (the leftover round, then
+  // the rest), so the block's count is the largest end round among them.
+  const blockEnd = c => (Number.isFinite(Number(c.roundBase)) ? Number(c.roundBase) - 1 : 0) + (Number(c.rounds) || 0);
   const ownRoundsTotal = circuit.block === "main" ? 0
-    : (Number.isFinite(ownBase) ? ownBase - 1 : 0) + (Number(circuit.rounds) || 0);
+    : Math.max(blockEnd(circuit), ...(sess.circuits || []).filter(c => c && c.block === circuit.block).map(blockEnd));
   const ownRoundText = ownRoundsTotal > 1 ? "Round " + sess.round + " of " + ownRoundsTotal : "";
   const roundLabelText = circuit.block === "main" ? (roundsShown > 1 ? ("Round " + sess.round + " of " + roundsShown) : "") : ownRoundText;
 

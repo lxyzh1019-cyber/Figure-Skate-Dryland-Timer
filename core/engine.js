@@ -2700,7 +2700,7 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
       setPhase("reps");
       if (hasLeadIn) await announce("Go.");
       else if (!preAnnounced) await announce(openingLine(ex, "Go."));
-      else if (ex.reset) await announce(ex.reset);
+      else if (ex.reset) await announce(ex.reset + " Go.");
       preAnnounced = false;
       if (sess.abort) return finalize(false);
       if (wentBack()) { back(); continue; }
@@ -2718,7 +2718,7 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
       else if (!preAnnounced) await announce(openingLine(ex, ex.eachSide ? "Left side first. Three, two, one, go." : "Three, two, one, go."));
       /* After a rest that ran out the coach has said only "Go": a move with its
          own setup line ("Hold still…") says it now, before the clock starts. */
-      else if (ex.reset) await announce(ex.reset + (ex.eachSide ? " Left side first." : ""));
+      else if (ex.reset) await announce(ex.reset + (ex.eachSide ? " Left side first." : "") + " Go.");
       preAnnounced = false;
       if (sess.abort) return finalize(false);
       if (wentBack()) { back(); continue; }
@@ -2964,7 +2964,9 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
         // cut rest gets the move's full announcement.
         // A lead-in move is not told "Go" here: it is about to be told to get
         // on the bar, and its "Go." comes when the lead-in ends.
-        if (result === "done") { if (!leadInSecs(upcomingEx)) speak("Go"); preAnnounced = true; }
+        // A move with its own setup line ("Hold still…") hears "Go" at the end
+        // of that line instead, so she does not start before the clock does.
+        if (result === "done") { if (!leadInSecs(upcomingEx) && !(upcomingEx && upcomingEx.reset)) speak("Go"); preAnnounced = true; }
       }
     }
 
