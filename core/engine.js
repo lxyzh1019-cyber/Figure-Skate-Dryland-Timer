@@ -19,8 +19,9 @@ import { DAYS, BLOCK_ORDER, BLOCK_LABEL, LIGHT_ROUNDS, LIGHT_SESSION_POLICY, SID
 import { settings, configuredExerciseRest, configuredRoundRest, configuredSectionRest, saveSession, logEvent,
          loadDayProgress, saveDayProgress, clearDayProgress, gateLocked, creditValgusWeek, addSkipRecord,
          addXp, pendingDrawCount, claimSessionXp, athleteId, noteSessionXpAwarded, patchSession, sessionKey,
-         XP_VERSION, flaggedMoves, isAbnormalCheck, stampReadinessOutcome, loadSessions, stationStep } from "./store.js";
-import { spokenDose, exAtRound } from "./plan.js";
+         XP_VERSION, flaggedMoves, isAbnormalCheck, stampReadinessOutcome, loadSessions, stationStep,
+         stepClockVotes, voteStepClock as storeVoteStepClock } from "./store.js";
+import { spokenDose, exAtRound, tunedWork, retimeMove, TUNE_VOTES } from "./plan.js";
 import { speak, speakIfIdle, speakAndWait, interruptSpeech, cancelSpeech, nextEncouragement, beep, endBeep, playCue, ensureAudio, voiceOn, speakSafety } from "./audio.js";
 import { APP_ID, DAY_LOAD_FIELD, FEATURES } from "./sport.js";
 import { recoveryDoseSecs, refTime, edmontonISO, todayISODate, plural } from "./util.js";
@@ -304,7 +305,36 @@ export function stationAt(entry, step, tag = "") {
 export function resolveEntry(entry, bk) {
   if (!entry || !entry.station) return entry;
   const step = stepFor(entry.station);
-  return bk === "warmup" && WARMUP_ROUNDS > 1 ? stationAt(entry, step, "w") : stationAt(entry, step);
+  return bk === "warmup" && WARMUP_ROUNDS > 1 ? stationAt(entry, step, "w") : tunedMove(stationAt(entry, step));
+}
+
+/* A moving step on the clock her answers tuned (tunedWork in core/plan.js):
+   same reps, other seconds. One object per move and clock, so the session
+   compares the same move as the same object. */
+const _tunedMemo = new WeakMap();
+function tunedMove(ex) {
+  if (!ex || !ex.tune) return ex;
+  let work = ex.work;
+  try { work = tunedWork(ex, stepClockVotes(ex.station, ex.step, ex.tune.start)).work; } catch { return ex; }
+  if (work === ex.work) return ex;
+  let m = _tunedMemo.get(ex);
+  if (!m) { m = new Map(); _tunedMemo.set(ex, m); }
+  if (!m.has(work)) m.set(work, retimeMove(ex, work));
+  return m.get(work);
+}
+/* Her finish-screen answer for a moving step's clock: "short" (ran out of
+   time), "right" or "early" (finished early, waited). Tunes the next session. */
+export function voteStepClock(key, step, vote) {
+  if (!TUNE_VOTES.includes(vote)) return;
+  const n = Number(step) || 1;
+  // The move as today's session ran it: its plan clock is what the answer is about.
+  let ex = null;
+  (sess.circuits || []).forEach(c => (c.exercises || []).forEach(e => {
+    if (!ex && e && e.station === key && e.step === n && e.tune) ex = e;
+  }));
+  if (!ex) return;
+  storeVoteStepClock(key, n, ex.tune.start, vote, todayISODate());
+  notify("phase");
 }
 
 export function assembleCircuits(dayKey, light, opts = {}) {
@@ -659,6 +689,15 @@ function countdown(seconds, opts = {}) {
       notify("tick");
     }, 200);
   });
+}
+
+/* A hold of 30 s or more used to be silent from "Go" to the last three beeps.
+   The coach now calls "20 seconds left" and "10 seconds left" (owner, 9 Dec,
+   F3). Only when the coach is free: a call never talks over another line. Not
+   for an open-ended round (Sunday rope), which her Done ends. */
+function timeLeftCalls(secs, ex) {
+  if (!(secs >= 30) || (ex && ex.openEnded)) return {};
+  return { onTick: rem => { if (rem === 20 || rem === 10) speakIfIdle(`${rem} seconds left`); } };
 }
 
 function sleep(ms) {
@@ -2691,6 +2730,7 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
       setPhase("reps");
       if (hasLeadIn) await announce("Go.");
       else if (!preAnnounced) await announce(openingLine(ex, "Go."));
+      else if (ex.reset) await announce(ex.reset + " Go.");
       preAnnounced = false;
       if (sess.abort) return finalize(false);
       if (wentBack()) { back(); continue; }
@@ -2706,6 +2746,9 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
       setPhase("work");
       if (hasLeadIn) await announce("Go.");
       else if (!preAnnounced) await announce(openingLine(ex, ex.eachSide ? "Left side first. Three, two, one, go." : "Three, two, one, go."));
+      /* After a rest that ran out the coach has said only "Go": a move with its
+         own setup line ("Hold still…") says it now, before the clock starts. */
+      else if (ex.reset) await announce(ex.reset + (ex.eachSide ? " Left side first." : "") + " Go.");
       preAnnounced = false;
       if (sess.abort) return finalize(false);
       if (wentBack()) { back(); continue; }
@@ -2742,7 +2785,7 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
             if (sess.abort) return finalize(false);
             if (wentBack()) break;
           }
-          const rh = await countdown(hold);
+          const rh = await countdown(hold, timeLeftCalls(hold, ex));
           if (rh === "abort") return finalize(false);
           // Done on an open-ended round (500 skips reached) ends that round only.
           if (rh === "cut" && ex.openEnded) continue;
@@ -2753,7 +2796,7 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
       } else if (ex.eachSide) {
         const half = Math.floor(work / 2);
         sess.sideLabel = `${half}s left side`; sess.sideName = "left side";
-        const r3 = await countdown(half);
+        const r3 = await countdown(half, timeLeftCalls(half, ex));
         if (r3 === "abort") return finalize(false);
         if (r3 === "back") { back(); continue; }
         if (r3 !== "skip") {
@@ -2773,14 +2816,14 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
             await announce(ex.name + " — right side. Three, two, one, go.");
             if (sess.abort) return finalize(false);
             if (wentBack()) { back(); continue; }
-            const r5 = await countdown(half);
+            const r5 = await countdown(half, timeLeftCalls(half, ex));
             if (r5 === "abort") return finalize(false);
             if (r5 === "back") { back(); continue; }
           }
         }
         sess.sideLabel = ""; sess.sideName = "";
       } else {
-        const r6 = await countdown(work);
+        const r6 = await countdown(work, timeLeftCalls(work, ex));
         if (r6 === "abort") return finalize(false);
         if (r6 === "back") { back(); continue; }
       }
@@ -2951,7 +2994,9 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
         // cut rest gets the move's full announcement.
         // A lead-in move is not told "Go" here: it is about to be told to get
         // on the bar, and its "Go." comes when the lead-in ends.
-        if (result === "done") { if (!leadInSecs(upcomingEx)) speak("Go"); preAnnounced = true; }
+        // A move with its own setup line ("Hold still…") hears "Go" at the end
+        // of that line instead, so she does not start before the clock does.
+        if (result === "done") { if (!leadInSecs(upcomingEx) && !(upcomingEx && upcomingEx.reset)) speak("Go"); preAnnounced = true; }
       }
     }
 

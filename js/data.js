@@ -91,6 +91,11 @@ export const BLOCK_CHANNEL = {
    no appending, same as the swim app. */
 
 export const EXERCISE_HOWTO = {
+  // Video check 2026-12-09: the plain names found moving dead bugs, bridge reps and press-outs.
+  "Dead Bug Hold with a Ball Squeeze": { search: "dead bug isometric hold ball squeeze" },
+  "Glute Bridge Hold": { search: "glute bridge isometric hold" },
+  "Half-Kneeling Pallof Press": { search: "half kneeling pallof press isometric hold band" },
+  "Standing Pallof Press": { search: "banded pallof press isometric hold" },
   // — skate-skill drills —
   "Axis Micro": {
     text: "Stand tall in front of a mirror, crown of the head stacked over the skating foot. Hold your arm carriage and run the 4 self-checks OUT LOUD: Am I stacked? Did I lean right? Was my checkout quiet? Am I holding without gripping?",
@@ -378,41 +383,41 @@ export const STEPS = {
   landings: { label: "Drop landing", tip: "Quiet; hold 2 s", area: 4,
     watch: "Loud landing or the knees cave in", fix: "Lower box; land softer",
     transfer: "Soft, strong jump landings",
-    levels: [{ name: "Drop Landing from a 20 cm Box", cue: "Step off (do not jump), land on both feet quietly, hold 2 s" }, { name: "Drop Landing from 30 cm" }, { name: "Single-Leg Drop Landing" },
-      { name: "Drop Jump (Drop Landing and Rebound)", searchableName: "Drop Jump" }, { name: "Drop Landing with ¼ Turn" }] },
+    levels: [{ name: "Drop Landing from a 20 cm Box", cue: "Step off (do not jump), land on both feet quietly, hold 2 s" }, { name: "Drop Landing from 30 cm" }, { name: "Single-Leg Drop Landing", cue: "Step off and land on ONE foot, quietly; hold 2 s. Switch legs each rep (5 in all).", reset: "One foot. Land quietly, hold 2 seconds, switch legs each time." },
+      { name: "Drop Jump (Drop Landing and Rebound)", cue: "Step off the box, land on both feet and jump straight up AT ONCE; land quietly and HOLD 2 s. 5 jumps.", reset: "Step off, land, jump straight up at once. Land and hold 2 seconds.", searchableName: "Drop Jump" }, { name: "Drop Landing with ¼ Turn" }] },
   pogo: { label: "Pogo hops", tip: "Stiff ankle, quick off the floor", area: 10,
     watch: "Heels touch down or the ankles go soft", fix: "Fewer hops, stiffer ankles",
     transfer: "Springy ankles for take-offs",
     levels: [{ name: "Pogo Hops in Place" }, { name: "Forward Pogo Hops" }, { name: "Pogo Hops with Turns" },
-      { name: "Pogo Hops with a ¼ Turn" }, { name: "Single-Leg Pogo Hops" }] },
+      { name: "Pogo Hops with a ¼ Turn" }, { name: "Single-Leg Pogo Hops", cue: "10 hops: 5 on the LEFT foot, then 5 on the RIGHT. Stiff ankle, quick off the floor.", reset: "Five on the left foot, then five on the right." }] },
   front: { label: "Front", tip: "Paper under the low back; ball must not drop", area: 6,
     watch: "The low back lifts off the paper or the ball drops", fix: "Go one step down; reach slower",
     transfer: "A tight middle in the air",
-    levels: [{ name: "Dead Bug Hold with a Ball Squeeze", cue: "On the back, hips and knees at 90°, arms straight up; push both hands into a ball resting on the knees; paper under the low back; stop when the ball drops" }, { name: "Dead Bug Single-Arm Reach" },
-      { name: "Dead Bug Reach with 0.5 L Bottle" }, { name: "Dead Bug (1 L bottle overhead, legs take turns)" },
+    levels: [{ name: "Dead Bug Hold with a Ball Squeeze", cue: "HOLD STILL: arms and legs do NOT move. On the back, hips and knees at 90°, arms straight up; squeeze the ball between the hands and the knees, hard (7 of 10), for 40 s. Paper under the low back stays flat. Ball drops: rest a breath, then squeeze again.", reset: "Hold still. Squeeze the ball hard. Arms and legs do not move." }, { name: "Dead Bug Single-Arm Reach", cue: "8 slow reps on the LEFT, then 8 on the RIGHT, in 50 s. On the back, hips and knees at 90°, legs stay still; one arm reaches back overhead, then returns. Paper under the low back stays flat.", reset: "Legs still. One arm reaches back slowly. 8 on the left, then 8 on the right.", watch: "The low back lifts off the paper", tune: { reps: 16, minRep: 2.5 }, base: { work: 50, dose: "50 s · 8 slow reps each side" } },
+      { name: "Dead Bug Reach with 0.5 L Bottle", cue: "8 slow reps on the LEFT, then 8 on the RIGHT, in 50 s. 0.5 L bottle in the reaching hand; LEFT arm reaches back overhead as the RIGHT leg reaches out, then both return; move the bottle to the right hand for the other side. Paper under the low back stays flat.", reset: "Opposite arm and leg reach out slowly. 8 on the left, then 8 on the right.", watch: "The low back lifts off the paper", tune: { reps: 16, minRep: 2.5 }, base: { work: 50, dose: "50 s · 8 slow reps each side" } }, { name: "Dead Bug (1 L bottle overhead, legs take turns)", cue: "8 slow reps with each leg, in 50 s. Both hands hold a 1 L bottle overhead and keep it STILL; the legs take turns reaching out and coming back. Paper under the low back stays flat.", reset: "Bottle stays still. Legs take turns reaching out. 8 with each leg.", watch: "The low back lifts off the paper or the bottle moves", tune: { reps: 16, minRep: 2.5 }, base: { work: 50, dose: "50 s · 8 slow reps each leg" } },
       { name: "Hollow Body Hold (ball between the feet, bottle hugged to the chest)" }] },
   sideplank: { label: "Side", tip: "Bottle on the top hip must not fall", area: 6,
     watch: "Hips sag or the bottle falls", fix: "Knees down; shorter hold",
     transfer: "A straight axis in spins and jumps",
-    levels: [{ name: "Kneeling Side Plank", cue: "On the forearm, elbow under the shoulder, knees bent; lift the hips into a straight line; water bottle on the top hip; stop when it falls" }, { name: "Full Side Plank" }, { name: "Side Plank with Band (top-leg lift)" },
-      { name: "Side Plank (top hand holds a bottle up)" }, { name: "Short-Lever Copenhagen Plank (top knee on a bench)" }] },
-  twist: { label: "Twist", tip: "Hands stay on the tape line", area: 6,
+    levels: [{ name: "Kneeling Side Plank", cue: "On the forearm, elbow under the shoulder, knees bent; lift the hips into a straight line; water bottle on the top hip; stop when it falls" }, { name: "Full Side Plank" }, { name: "Side Plank with Band (top-leg lift)", cue: "6 slow top-leg lifts on each side (20 s a side). Side plank on the forearm, band above the knees; lift the top leg, lower it; hips stay up. No bottle for this one.", reset: "Hips up. Lift the top leg slowly, 6 times. No bottle.", watch: "Hips sag or the band goes slack", tune: { reps: 12, minRep: 2.5 }, base: { dose: "20 s each side · 6 slow lifts" } },
+      { name: "Side Plank (top hand holds a bottle up)", cue: "Side plank on the forearm; top arm straight up holding the bottle; hips stay up in a straight line; 20 s each side.", reset: "Top arm up with the bottle. Hips stay up.", watch: "Hips sag or the top arm drifts" }, { name: "Short-Lever Copenhagen Plank (top knee on a bench)" }] },
+  twist: { label: "Twist", tip: "Push out, then HOLD STILL; hands stay on the tape line", area: 6,
     watch: "The hands drift off the tape line", fix: "Step closer to the anchor for less pull",
     transfer: "A quiet upper body in spins",
-    levels: [{ name: "Half-Kneeling Pallof Press", cue: "Band at chest height to the side; the knee nearest the band is down; push the hands straight out from the chest and hold; hands stay on the tape line; then face the other way" }, { name: "Standing Pallof Press" }, { name: "Pallof Press (out then up)" },
-      { name: "Off-Ice Spin Positions (band: upright, sit, camel)", searchableName: "Off-Ice Spin Positions" }, { name: "Single-Leg Pallof Press in Landing Position" }] },
+    levels: [{ name: "Half-Kneeling Pallof Press", cue: "PUSH OUT, THEN HOLD STILL: no pushing in and out. Band at chest height to the side; the knee nearest the band is down; push the hands straight out from the chest and hold 20 s; hands stay on the tape line; then face the other way.", reset: "Push out and hold still. Hands on the tape line." }, { name: "Standing Pallof Press", cue: "PUSH OUT, THEN HOLD STILL for 20 s each side: no pushing in and out. Stand side-on to the band, feet hip-width; hands straight out from the chest on the tape line.", reset: "Push out and hold still. Hands on the tape line." }, { name: "Pallof Press (out then up)", cue: "6 slow reps on each side (25 s a side): push the hands out, raise them overhead, bring them back down and in. Hips and chest keep facing forward.", reset: "Out, up, down, in. Slowly, 6 each side.", tune: { reps: 12, minRep: 2.5 }, base: { work: 50, dose: "25 s each side · 6 slow reps" } },
+      { name: "Off-Ice Spin Positions (band: upright, sit, camel)", cue: "Hold each spin position about 6 s: upright, then sit, then camel (20 s a side). Band around the thighs; arms in the spin position; tall over the standing foot. Then the other foot.", reset: "Upright, sit, camel. About six seconds each.", watch: "You lean off the standing foot", searchableName: "Off-Ice Spin Positions" }, { name: "Single-Leg Pallof Press in Landing Position" }] },
   hip: { label: "Hip", tip: "Band above the knees stays tight; then a bottle on the hip", area: 13,
     watch: "The band goes slack (knees fall in) or the hips drop", fix: "Both feet down; shorter hold",
     transfer: "Strong hips for take-offs and landings",
-    levels: [{ name: "Glute Bridge Hold", cue: "On the back, feet hip-width; mini band above the knees stays tight; hips up in a straight line" }, { name: "Glute Bridge March" },
-      { name: "Single-Leg Glute Bridge", base: { eachSide: true } },
-      { name: "Single-Leg Bridge (feet on a step)", base: { eachSide: true } },
-      { name: "Single-Leg Hip Thrust (shoulders on the couch, 2-s hold)", base: { eachSide: true } }] },
+    levels: [{ name: "Glute Bridge Hold", cue: "HOLD STILL: hips stay UP, no up and down. On the back, feet hip-width; mini band above the knees stays tight; hips up in a straight line for 40 s. Hips drop: rest a breath, then lift again.", reset: "Hold still. Hips up and stay up. Knees push out on the band." }, { name: "Glute Bridge March", cue: "8 slow marches with the LEFT knee, then 8 with the RIGHT, in 40 s. Hips up and level; lift one foot a little, put it down; band above the knees stays tight.", reset: "Hips up. 8 marches with the left knee, then 8 with the right.", tune: { reps: 16, minRep: 2.5 }, base: { dose: "40 s · 8 slow marches each side" } },
+      { name: "Single-Leg Glute Bridge", cue: "6 slow reps on each leg (20 s a side). One foot on the floor, the other leg straight; hips up, then down; hips stay level.", reset: "One leg. Hips up and down slowly, 6 times.", watch: "The hips drop or tilt to one side", tune: { reps: 12, minRep: 2.5 }, base: { eachSide: true, dose: "20 s each side · 6 slow reps" } },
+      { name: "Single-Leg Bridge (feet on a step)", cue: "6 slow reps on each leg (20 s a side). Heel of the working foot on a step, the other leg up; hips up, then down; hips stay level.", reset: "Foot on the step. Hips up and down slowly, 6 times.", watch: "The hips drop or tilt to one side", tune: { reps: 12, minRep: 2.5 }, base: { eachSide: true, dose: "20 s each side · 6 slow reps" } },
+      { name: "Single-Leg Hip Thrust (shoulders on the couch, 2-s hold)", cue: "6 reps on each leg (30 s a side): hips up, HOLD 2 s at the top, then down. Shoulders on the couch, one foot on the floor, the other leg up; hips stay level.", reset: "Hips up, hold two seconds, down. 6 each side.", watch: "The hips drop or tilt to one side", tune: { reps: 12, minRep: 4 }, base: { eachSide: true, work: 60, dose: "30 s each side · 6 reps, 2-s hold" } }] },
   back: { label: "Back", tip: "Small ball between the ankles must not drop", area: 11,
     watch: "The ball drops or the neck cranks up", fix: "Arms by the sides; smaller lift",
     transfer: "A long back for spirals and laybacks",
     levels: [{ name: "Superman Hold (arms by the sides)", cue: "Bottles in the hands; small ball between the ankles must not drop" }, { name: "Superman Hold (Y arms)" }, { name: "Superman Hold (streamline arms)" },
-      { name: "Superman Hold (streamline arms, small kicks)" }, { name: "Off-Ice Spiral (reaching with a bottle)", searchableName: "Off-Ice Spiral" }] }
+      { name: "Superman Hold (streamline arms, small kicks)", cue: "No ball for this one: on the tummy, arms in streamline, chest and legs a little off the floor; small quick kicks for 40 s.", reset: "Arms in streamline, small quick kicks. No ball.", watch: "The legs drop to the floor or the neck cranks up" }, { name: "Off-Ice Spiral (reaching with a bottle)", cue: "Spiral on one leg: free leg high behind, chest up, reach the bottle forward. Switch legs halfway, when the clock shows 0:20. No ball for this one.", reset: "Free leg high, chest up. Switch legs halfway, at 20 on the clock.", watch: "The chest drops or the standing knee locks", searchableName: "Off-Ice Spiral" }] }
 };
 
 /* ROUND 16 PR 3 — the force-line check (Grown-up Zone › Form check).
@@ -430,8 +435,8 @@ export const FORCE_MOVES = [
 
 /* ---- warm-up (3 moves × 2 rounds; dose the same at every step) ---- */
 const W = {
-  skips:    ST("skips",    { block: "warmup", driver: "time", work: 30, dose: "10 m there and back" }),
-  side:     ST("side",     { block: "warmup", driver: "time", work: 30, dose: "10 m each way" }),
+  skips:    ST("skips",    { block: "warmup", driver: "time", work: 30, dose: "10 m there and back · 30 s" }),
+  side:     ST("side",     { block: "warmup", driver: "time", work: 30, dose: "10 m each way · 30 s" }),
   ninety:   ST("ninety",   { block: "warmup", driver: "reps", prescription: { reps: 6, sides: 2 }, dose: "6 each way" }),
   lunge:    ST("lunge",    { block: "warmup", driver: "reps", prescription: { reps: 4, sides: 2 }, dose: "4 each side" }),
   balance:  ST("balance",  { block: "warmup", driver: "time", work: 30, eachSide: true, dose: "15 s each leg" }),
@@ -828,7 +833,7 @@ export const KID_COACHING = {
   /* Round 16 (Rev 8): the short card form of a long tip from the plan file;
      the session screen shows the full tip. */
   "90/90 Hip Switch (hands on the floor)": { cue: "Drop both knees to the other side; tall chest." },
-  "Dead Bug Hold with a Ball Squeeze": { cue: "Push both hands into the ball; stop when it drops." },
+  "Dead Bug Hold with a Ball Squeeze": { cue: "Hold still; squeeze the ball hard; no arm or leg moves." },
   "Kneeling Side Plank": { cue: "Hips in a straight line; bottle on the top hip." },
   "Half-Kneeling Pallof Press": { cue: "Push the hands out and hold; hands on the tape line." },
   "Glute Bridge Hold": { cue: "Mini band stays tight; hips up in a straight line." },
@@ -937,7 +942,24 @@ export const KID_COACHING = {
   "Half-Kneeling Ankle Rock": { watch: "Your heel lifting as you rock the knee forward",
                            fix: "Rock a shorter way, with the heel pinned to the floor" },
   "Lateral Shuffle → Stick": { watch: "Standing tall between shuffles instead of staying low",
-                           fix: "Stay low the whole way and freeze the last step" }
+                           fix: "Stay low the whole way and freeze the last step" },
+  "Superman Hold (streamline arms, small kicks)": { cue: "Arms in streamline; small quick kicks; no ball." },
+  "Side Plank (top hand holds a bottle up)": { cue: "Top arm up with the bottle; hips stay up." },
+  "Dead Bug Single-Arm Reach": { cue: "Legs still; one arm reaches back slowly; back flat." },
+  "Dead Bug Reach with 0.5 L Bottle": { cue: "Opposite arm and leg reach out slowly; back flat." },
+  "Dead Bug (1 L bottle overhead, legs take turns)": { cue: "Bottle stays still; legs take turns; back flat." },
+  "Side Plank with Band (top-leg lift)": { cue: "Hips up; lift the top leg slowly." },
+  "Standing Pallof Press": { cue: "Push out and hold still; hands on the tape line." },
+  "Pallof Press (out then up)": { cue: "Out, up, down, in; chest keeps facing forward." },
+  "Glute Bridge March": { cue: "Hips up and level; one knee at a time." },
+  "Single-Leg Glute Bridge": { cue: "One leg; hips up and down slowly, level." },
+  "Single-Leg Bridge (feet on a step)": { cue: "Heel on the step; hips up and down, level." },
+  "Single-Leg Hip Thrust (shoulders on the couch, 2-s hold)": { cue: "Hips up, hold 2 s at the top, then down." },
+  "Single-Leg Drop Landing": { cue: "Land quietly on one foot; hold 2 s." },
+  "Drop Jump (Drop Landing and Rebound)": { cue: "Land and jump straight up at once." },
+  "Single-Leg Pogo Hops": { cue: "Stiff ankle; 5 on each foot." },
+  "Off-Ice Spin Positions (band: upright, sit, camel)": { cue: "Upright, sit, camel; tall over the standing foot." },
+  "Off-Ice Spiral (reaching with a bottle)": { cue: "Free leg high behind; chest up; reach forward." },
 };
 
 /* ------------------------------------------------------------

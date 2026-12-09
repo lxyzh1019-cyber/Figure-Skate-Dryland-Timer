@@ -490,6 +490,21 @@ resetGateState();
   resetGateState();
 }
 
+/* --- HER CLOCK ANSWER (9 Dec 2026): hers to give; putting a clock back is a
+   grown-up's. Tapped the real way. */
+{
+  localStorage.clear(); store.migrate();
+  gate.lockGate(); resetGateState();
+  store.voteStepClock("front", 2, 50, "short", "2026-12-01");
+  store.voteStepClock("front", 2, 50, "short", "2026-12-02");
+  fireEvent("click", clickTarget("voteClock", "front|2|right"));
+  ok(main.state.gateAsk === null, "her clock answer asks nobody");
+  fireEvent("click", clickTarget("resetStepClock", "front|2"));
+  ok(main.state.gateAsk === "resetStepClock" && store.stepClockVotes("front", 2, 50).length === 2,
+     "Back to the plan's clock asks for a grown-up first and changes nothing until one answers");
+  resetGateState();
+}
+
 /* --- ROUND 16: STATION STEPS — she asks, a grown-up answers --------------
    Her picks and her ask need nobody; setting a step, Approve and Not yet ask
    for the PIN, and nothing moves a step on its own. Tapped the real way. */

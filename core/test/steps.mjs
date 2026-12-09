@@ -50,10 +50,20 @@ ok(f.cue === (STEPS.front.levels[0].cue || STEPS.front.tip) && f.stationLabel ==
 store.setStationStep("front", 3);
 f = mainEx("front");
 ok(f.name === STEPS.front.levels[2].name && f.step === 3, "step 3 set: the session runs step 3 — " + f.name);
-ok(f.dose === "40 s" && f.work === 40, "the dose is the same at every step");
+// The dose names the step's own clock; a step that moves names its rep target
+// after it (owner's D5 A, 9 Dec 2026). Since the evening of 9 Dec the reps are
+// set for the effect and a moving step's clock fits them ("50 s · 8 slow reps
+// each side"); her answers can tune only that clock (core/test/clocktune.mjs).
+const fSecs = f.eachSide ? f.work / 2 : f.work;
+ok(f.work > 0 && new RegExp("^" + fSecs + " s( each side)?( · .+)?$").test(f.dose), "the dose names the step's own clock: " + f.dose);
 // Rev 8: step 1 carries the day table's own tip; a step without one shows the station tip.
 ok(f.cue === (STEPS.front.levels[2].cue || STEPS.front.tip), "step 3 shows its own tip, else the station tip: " + f.cue);
-ok(!STEPS.front.levels[2].cue && f.cue === STEPS.front.tip, "step 3 of Front has no own tip, so the station tip shows");
+// Since 9 Dec 2026 (owner's D7) steps 2-4 of Front have their own tips; step 5 still has none.
+store.setStationStep("front", 5);
+const f5 = mainEx("front");
+ok(!STEPS.front.levels[4].cue && f5.cue === STEPS.front.tip, "step 5 of Front has no own tip, so the station tip shows");
+store.setStationStep("front", 3);
+f = mainEx("front");
 store.setStationStep("front", 0);
 ok(store.stationStep("front") === 1, "a step below 1 is stored as 1");
 store.setStationStep("front", 7);

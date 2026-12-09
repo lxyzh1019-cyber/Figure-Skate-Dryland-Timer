@@ -33,7 +33,7 @@ import { requireGrownup, answerPin, choosePin, allowPinChoice, clearPinChoice,
          GATE_REASON, GATE_UNLOCK_MS, setBootstrapState, bootstrapState, gateNeedsOfflineSetup } from "./gate.js";
 import { passkeySupported, hasPasskey, enrollPasskey, verifyPasskey, forgetPasskey } from "./passkey.js";
 import { loadSessions, loadDayProgress } from "./store.js";
-import { setStationStep as storeSetStationStep, askStepUp, answerStepUp } from "./store.js";
+import { setStationStep as storeSetStationStep, askStepUp, answerStepUp, resetStepClock } from "./store.js";
 import { saveSplitCheck as storeSaveSplitCheck, markReportSent } from "./store.js";
 import * as video from "./video.js";
 import { loadGate, saveGate, loadLadderRungs, saveLadderRungs, loadTracker, saveTracker, getCurrentTrackerWeek, setEngagementPick, switchProfile, addProfile, renameProfile, activeProfileId, LS_SESSIONS, recordFormVerdict, repairPrizeWallet, redeemedPrizesForReview, restorePrize, markPrizeUsed } from "./store.js";
@@ -679,6 +679,12 @@ Object.assign(RAW, {
     a.picked = a.picked.includes(arg) ? a.picked.filter(k => k !== arg) : a.picked.concat(arg);
     render();
   },
+  // "Was the clock right?" — key|step|vote; tunes only that step's clock.
+  voteClock(arg) {
+    const [key, step, vote] = String(arg || "").split("|");
+    engine.voteStepClock(key, Number(step), vote);
+    render();
+  },
   sendStepAsk() {
     const a = state.stepAsk || (state.stepAsk = { picked: [], sent: false });
     if (a.sent || !a.picked.length) return;
@@ -1028,6 +1034,8 @@ Object.assign(RAW, {
     storeSetStationStep(key, Number(lvl));
     render();
   },
+  // "Back to N s" on a moving step's clock: her answers for that step are cleared.
+  resetStepClock(arg) { const [key, step] = String(arg || "").split("|"); if (key) resetStepClock(key, Number(step)); render(); },
   approveStepUp(arg) { if (arg) answerStepUp(arg, true); render(); },
   declineStepUp(arg) { if (arg) answerStepUp(arg, false); render(); },
   /* Round 16 PR 2 — the weekly report's grown-up controls, all behind the PIN.

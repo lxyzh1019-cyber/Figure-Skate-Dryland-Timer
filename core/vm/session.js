@@ -446,7 +446,17 @@ export function buildSessionVM(state) {
      mismatch, so the last round had no active dot at all. The day's own ask is
      what every other number on this screen uses (see dayRoundsAsked). */
   const roundsShown = Math.max(Number(sess.dayRoundsPlanned) || 0, circuit.rounds || 0);
-  const roundLabelText = circuit.block === "main" && roundsShown > 1 ? ("Round " + sess.round + " of " + roundsShown) : "";
+  /* A block other than the main set that runs in rounds (the round 16 warm-up,
+     2 rounds) names its round too: the coach says "Round 1 done", so the screen
+     has to say which round she is in. Its count is its own, not the day's main
+     rounds; a resumed sitting's first round starts at roundBase. */
+  // A resumed sitting splits a block into circuits (the leftover round, then
+  // the rest), so the block's count is the largest end round among them.
+  const blockEnd = c => (Number.isFinite(Number(c.roundBase)) ? Number(c.roundBase) - 1 : 0) + (Number(c.rounds) || 0);
+  const ownRoundsTotal = circuit.block === "main" ? 0
+    : Math.max(blockEnd(circuit), ...(sess.circuits || []).filter(c => c && c.block === circuit.block).map(blockEnd));
+  const ownRoundText = ownRoundsTotal > 1 ? "Round " + sess.round + " of " + ownRoundsTotal : "";
+  const roundLabelText = circuit.block === "main" ? (roundsShown > 1 ? ("Round " + sess.round + " of " + roundsShown) : "") : ownRoundText;
 
   const stageTitle =
     phase === "greeting" ? "Ready?" :
@@ -524,7 +534,7 @@ export function buildSessionVM(state) {
      strip it was written for is gone, but the field is the one thing that told
      us this belongs to the block, and removing it would only move the coupling
      somewhere less obvious. */
-  const roundShort = !showRoundLine ? ""
+  const roundShort = !showRoundLine ? ownRoundText
     : mainFinished ? roundsCounted + " of " + roundsShown + " done"
     : "Round " + sess.round + " of " + roundsShown;
   const roundDots = showRoundLine ? Array.from({ length: roundsShown }, (_, i) => ({
@@ -998,6 +1008,7 @@ export function buildSessionVM(state) {
     quizFeedback,
     quizFeedbackColor: quizCorrect ? "var(--mint-ink)" : "var(--coral)",
     stepAsk: stepAskView(state, explore, completionState),
+    clockAsk: clockAskView(explore, completionState),
     reportSend: reportSendView(state, explore)
   };
 }
@@ -1043,6 +1054,40 @@ function stepAskView(state, explore, completionState) {
   if (!moves.length) return null;
   const sent = !!(state.stepAsk && state.stepAsk.sent);
   return { moves, sent, anyPicked: moves.some(m => m.picked && !m.asked) };
+}
+
+/* "WAS THE CLOCK RIGHT?" (9 Dec 2026). The moving steps with a rep target she
+   did today (not skipped), at most one per station. Her answer tunes only the
+   clock of that step for next time (tunedWork in core/plan.js); the reps never
+   change. One answer per day: a second tap replaces the first. Same finishes
+   as the step-up ask. */
+const CLOCK_OPTS = [
+  { vote: "short", icon: "⏱️", label: "Ran out of time" },
+  { vote: "right", icon: "👍", label: "Just right" },
+  { vote: "early", icon: "⏸️", label: "Finished early, waited" }
+];
+function clockAskView(explore, completionState) {
+  if (explore || sess.morning || sess.spa || sess.recovery || sess.mode === "recovery") return null;
+  if (!sess.savedEntry || completionState === "save-failed" || completionState === "none"
+    || completionState === "safety-stop" || sess.savedEntry.safetyStop) return null;
+  const done = new Set();
+  (sess.ledger || []).forEach(r => { if (r && r.station && r.status !== "skipped") done.add(r.station + "|" + (r.step || 1)); });
+  const clocks = loadStationSteps().clocks || {};
+  const today = todayISODate();
+  const seen = new Set(), moves = [];
+  (sess.circuits || []).forEach(c => (c.exercises || []).forEach(e => {
+    if (!e || !e.tune || !e.station || seen.has(e.station)) return;
+    const k = e.station + "|" + (e.step || 1);
+    if (!done.has(k)) return;
+    seen.add(e.station);
+    const rec = clocks[k];
+    const mine = rec && rec.start === e.tune.start && Array.isArray(rec.votes)
+      ? (rec.votes.find(v => v && v.day === today) || {}).vote : null;
+    moves.push({ key: e.station, step: e.step || 1, label: e.stationLabel || e.station, name: e.name, dose: e.dose,
+      opts: CLOCK_OPTS.map(o => ({ ...o, arg: e.station + "|" + (e.step || 1) + "|" + o.vote, picked: mine === o.vote,
+        style: kidButton("neutral", { minH: 48, px: 13, picked: mine === o.vote }) + "padding:6px 10px;flex:1 1 0;min-width:90px;" })) });
+  }));
+  return moves.length ? { moves } : null;
 }
 
 /* Keep the move she is ON in the middle of the exercise list.
