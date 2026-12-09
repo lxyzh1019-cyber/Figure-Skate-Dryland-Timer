@@ -122,7 +122,7 @@ ok(modified.length === 0, "the builder returns the hand-written phrase unmodifie
    on YouTube, while a move with a precise standard name ("active straight leg
    raise") ranks best on that name and drifts into journal results if a sport
    word is bolted on. Each of these was verified to need one. */
-const NAMES_THE_SPORT = ["Axis Micro", "Active Split Slide", "Half-Kneeling Hip Flexor Hold",
+const NAMES_THE_SPORT = ["Axis Micro", "Active Split Slide", "Half-Kneeling Hip Flexor Stretch (hold)",
   "Scap Pull-Up + Dead Hang", "Spin Board Backspin Hold", "Spin Board Layback Hold",
   "Turn-and-Stick Single-Leg Landing", "Rotational Jump w/ Frozen Landing", "Band Arm-Pull-In"];
 const generic = NAMES_THE_SPORT.filter(n => !/figure skat|off ice|spinner/i.test(demoQ({ name: n })));
@@ -222,10 +222,10 @@ ok(util.refTime === engine.refTime, "refTime is single-sourced (engine re-export
 
 {
 const PULL_S = { name: "Pull-Ups", dose: "3 + 3, 10 s between (best 6)" };
-const CALF_S = { name: "Single-Leg Calf Raise, Slow", dose: "5 each leg · up 3 s, hold 3 s, down" };
+const CALF_S = { name: "Single-Leg Calf Raise (slow)", dose: "5 each leg · up 3 s, hold 3 s, down" };
 const JUMPS_S = { name: "Half-Turn Jumps (180°)", dose: "20 s, full effort" };
 const PHYSIO_S = { name: "Wall Knee Press (Hip Abduction Hold)", dose: "5 × 10 s each side",
-  rounds: ["Wall Knee Press (Hip Abduction Hold)", "Airplane (Single-Leg Hip Hinge)", "Band Toe Walk Sideways"],
+  rounds: ["Wall Knee Press (Hip Abduction Hold)", "Airplane (Single-Leg Hip Hinge)", "Lateral Band Walk (Band Toe Walk Sideways)"],
   doses: ["5 × 10 s each side", "5 × 10 s each leg", "20 steps (10 each way)"] };
 const NORDIC_S = { name: "Nordic Hamstring Lower", dose: "3 slow lowers" };
 const WEEK = {
@@ -239,9 +239,9 @@ const WEEK = {
 // Sunday: the plan's 31 min with 2 rope rounds; rope runs 3 rounds (Q2), so +6.
 const PLAN_MINS = { monday: 24, tuesday: 21.5, wednesday: 24, thursday: 23.5, friday: 25.5, saturday: 24, sunday: 37 };
 const SUNDAY = ["Rope Intervals", "Foam Roll Calves", "Foam Roll Quads (or Massage Gun)", "Foam Roll Glutes",
-  "Foam Roll Upper Back, Arms Overhead", "Massage Gun Touch-Up", "Foam Roll IT Band (Side of the Thigh)", "Standing Quad Stretch",
-  "Towel Toe Curl, Sitting", "Hip CARs", "Superman Hold", "Active Split Slide", "Half-Kneeling Hip Flexor Hold"];
-const SPORT_STRETCH = "Kneeling Backbend (Camel)";
+  "Foam Roll Upper Back (arms overhead)", "Massage Gun Touch-Up", "Foam Roll IT Band (Side of the Thigh)", "Standing Quad Stretch",
+  "Towel Toe Curl (sitting)", "Hip CARs", "Superman Hold", "Active Split Slide", "Half-Kneeling Hip Flexor Stretch (hold)"];
+const SPORT_STRETCH = "Camel Pose (kneeling backbend)";
 
 /* =====================================================================
    ROUND 16 WEEK CHECK — every day's stations, doses and round variants
@@ -314,33 +314,78 @@ const SPORT_STRETCH = "Kneeling Backbend (Camel)";
    session screen does not use that word); the station's own tip shows on steps 2–5. */
 {
   const week = new Map(store.allPlanMoves().map(([, ex]) => [ex.name, ex]));
-  const R8_NAMES = ["Lateral Shuffle", "Lateral Bound and Stick", "Lateral Lunge, Hands on a Box in Front", "Lateral Lunge", "Lateral Lunge with 2-s Pause", "90-90 Hip Switch, Hands on the Floor", "90-90 Hip Switch, No Hands", "90-90 Hip Switch, Lean Forward", "90-90 Hip Switch to Stand, No Hands", "Drop Landing from a 20 cm Box", "Drop Landing and Rebound", "Dead Bug Hold with a Ball Squeeze", "Kneeling Side Plank", "Full Side Plank", "Short-Lever Copenhagen Plank, Top Knee on a Bench", "Superman Hold, Arms by the Sides", "Superman Hold, Y Arms", "Superman Hold, Streamline Arms", "Superman Hold, Streamline Arms, Small Kicks", "Single-Leg Calf Raise, Slow", "Nordic Hamstring Lower", "Band Toe Walk Sideways", "Front Split, Left Leg Forward", "Front Split, Right Leg Forward", "Kneeling Lat Stretch", "Foam-Roller Thoracic Extension", "Foam Roll Calves", "Foam Roll Quads (or Massage Gun)", "Foam Roll Glutes", "Foam Roll Upper Back, Arms Overhead", "Massage Gun Touch-Up", "90-90 Hip Switch, Lift the Back Knee", "Single-Leg Pallof Press in Landing Position", "Standing Spiral, Reaching with a Bottle", "Half-Turn Jumps (180°)", "Wall Knee Press (Hip Abduction Hold)", "Airplane (Single-Leg Hip Hinge)", "Kneeling Backbend (Camel)", "Foam Roll IT Band (Side of the Thigh)", "Towel Toe Curl, Sitting", "Superman Hold", "Half-Kneeling Hip Flexor Hold"];
+  const R8_NAMES = ["Lateral Shuffle", "Lateral Bound and Stick", "Lateral Lunge (hands on a box in front)", "Lateral Lunge", "Lateral Lunge with 2-s Pause", "90/90 Hip Switch (hands on the floor)", "90/90 Hip Switch (no hands)", "90/90 Hip Switch (lean forward)", "90/90 Hip Switch to Stand (no hands)", "Drop Landing from a 20 cm Box", "Drop Jump (Drop Landing and Rebound)", "Dead Bug Hold with a Ball Squeeze", "Kneeling Side Plank", "Full Side Plank", "Short-Lever Copenhagen Plank (top knee on a bench)", "Superman Hold (arms by the sides)", "Superman Hold (Y arms)", "Superman Hold (streamline arms)", "Superman Hold (streamline arms, small kicks)", "Single-Leg Calf Raise (slow)", "Nordic Hamstring Lower", "Lateral Band Walk (Band Toe Walk Sideways)", "Front Split (left leg forward)", "Front Split (right leg forward)", "Kneeling Lat Stretch", "Foam-Roller Thoracic Extension", "Foam Roll Calves", "Foam Roll Quads (or Massage Gun)", "Foam Roll Glutes", "Foam Roll Upper Back (arms overhead)", "Massage Gun Touch-Up", "90/90 Hip Switch (lift the back knee)", "Single-Leg Pallof Press in Landing Position", "Off-Ice Spiral (reaching with a bottle)", "Half-Turn Jumps (180°)", "Wall Knee Press (Hip Abduction Hold)", "Airplane (Single-Leg Hip Hinge)", "Camel Pose (kneeling backbend)", "Foam Roll IT Band (Side of the Thigh)", "Towel Toe Curl (sitting)", "Superman Hold", "Half-Kneeling Hip Flexor Stretch (hold)"];
   R8_NAMES.forEach(n => ok(week.has(n), "Rev 8: the week runs " + n));
-  const R8_TIPS = {"A-March": "Knee to hip height, foot lands under the hip", "90-90 Hip Switch, Hands on the Floor": "Sit with both knees bent 90°, one leg in front and one to the side; drop both knees to the other side; tall chest", "Lateral Lunge, Hands on a Box in Front": "Box or chair in front for balance; sit back into one side, the other leg straight; heel down, knee over the 2nd toe", "Single-Leg Balance, Eyes Open": "Lift the arch, three points of the foot down", "Drop Landing from a 20 cm Box": "Step off (do not jump), land on both feet quietly, hold 2 s", "Dead Bug Hold with a Ball Squeeze": "On the back, hips and knees at 90°, arms straight up; push both hands into a ball resting on the knees; paper under the low back; stop when the ball drops", "Kneeling Side Plank": "On the forearm, elbow under the shoulder, knees bent; lift the hips into a straight line; water bottle on the top hip; stop when it falls", "Half-Kneeling Pallof Press": "Band at chest height to the side; the knee nearest the band is down; push the hands straight out from the chest and hold; hands stay on the tape line; then face the other way", "Glute Bridge Hold": "On the back, feet hip-width; mini band above the knees stays tight; hips up in a straight line", "Superman Hold, Arms by the Sides": "Bottles in the hands; small ball between the ankles must not drop", "Pull-Ups": "Overhand grip from a dead hang; chin over the bar, no swing.", "Single-Leg Calf Raise, Slow": "On the edge of a step, one hand on the wall, backpack on; heel below the step, up 3 s, hold 3 s at the top, down.", "Nordic Hamstring Lower": "Kneel, a parent holds the ankles; lower slowly, catch with the hands.", "Band Toe Walk Sideways": "Band just above the ankles; toes forward; one hand on the kitchen counter.", "Warm Up: March or Jumping Jacks": "Get warm before stretching.", "Front Split, Left Leg Forward": "Yoga blocks under the hips; stay at 6–7 out of 10.", "Front Split, Right Leg Forward": "Yoga blocks under the hips; stay at 6–7 out of 10.", "Middle Split": "Legs straight out to the sides, toes up, hips square; yoga blocks under the hips; stay at 6–7 out of 10.", "Frog Stretch": "Face down, knees wide, shins parallel, ankles in line with the knees; knees on the tape line; rock the hips back.", "Kneeling Lat Stretch": "Hands on a bench holding a bottle; chest sinks down.", "Doorway Chest Stretch": "Forearm on the door frame, elbow at shoulder height on the tape mark; step through gently.", "Foam-Roller Thoracic Extension": "Roller across the upper back just below the shoulder blades, hands behind the head; lean back over it; hips stay down.", "Foam Roll Calves": "Slow, pause on tight spots.", "Foam Roll Quads (or Massage Gun)": "Hip to knee, slow.", "Foam Roll Glutes": "Sit on it, ankle on the knee, lean to that side.", "Foam Roll Upper Back, Arms Overhead": "Never the low back or neck.", "Massage Gun Touch-Up": "A parent holds it, lowest speed, big muscles only.", "Standing Quad Stretch": "Knees together, stand tall.", "Half-Turn Jumps (180°)": "Two-foot take-off and landing, arms pull in for the turn; stop at the first loud or caving landing.", "Wall Knee Press (Hip Abduction Hold)": "Stand side-on to the wall on the outside leg; the leg next to the wall is bent, foot lifted behind; push that knee out into the wall; stand tall.", "Airplane (Single-Leg Hip Hinge)": "Stand on one leg, hinge forward until the trunk is level, arms out, thumbs up; hips stay square.", "Kneeling Backbend (Camel)": "Kneel, hands on the lower back; push the hips forward, lift the chest, head goes back last (layback and spiral line).", "Foam Roll IT Band (Side of the Thigh)": "Or the massage gun; stay on muscle, not bone.", "Towel Toe Curl, Sitting": "Heel stays down; pull the towel with the toes.", "Hip CARs": "Hand on the wall, standing leg stays down; lift the other knee to hip height, open it out, take it behind, bring it back; trunk and pelvis still.", "Superman Hold": "Lift the chest, long not crunched.", "Half-Kneeling Hip Flexor Hold": "Tuck the tail under, stand tall."};
+  const R8_TIPS = {"A-March": "Knee to hip height, foot lands under the hip", "90/90 Hip Switch (hands on the floor)": "Sit with both knees bent 90°, one leg in front and one to the side; drop both knees to the other side; tall chest", "Lateral Lunge (hands on a box in front)": "Box or chair in front for balance; sit back into one side, the other leg straight; heel down, knee over the 2nd toe", "Single-Leg Balance (eyes open)": "Lift the arch, three points of the foot down", "Drop Landing from a 20 cm Box": "Step off (do not jump), land on both feet quietly, hold 2 s", "Dead Bug Hold with a Ball Squeeze": "On the back, hips and knees at 90°, arms straight up; push both hands into a ball resting on the knees; paper under the low back; stop when the ball drops", "Kneeling Side Plank": "On the forearm, elbow under the shoulder, knees bent; lift the hips into a straight line; water bottle on the top hip; stop when it falls", "Half-Kneeling Pallof Press": "Band at chest height to the side; the knee nearest the band is down; push the hands straight out from the chest and hold; hands stay on the tape line; then face the other way", "Glute Bridge Hold": "On the back, feet hip-width; mini band above the knees stays tight; hips up in a straight line", "Superman Hold (arms by the sides)": "Bottles in the hands; small ball between the ankles must not drop", "Pull-Ups": "Overhand grip from a dead hang; chin over the bar, no swing.", "Single-Leg Calf Raise (slow)": "On the edge of a step, one hand on the wall, backpack on; heel below the step, up 3 s, hold 3 s at the top, down.", "Nordic Hamstring Lower": "Kneel, a parent holds the ankles; lower slowly, catch with the hands.", "Lateral Band Walk (Band Toe Walk Sideways)": "Band just above the ankles; toes forward; one hand on the kitchen counter.", "Warm Up: March or Jumping Jacks": "Get warm before stretching.", "Front Split (left leg forward)": "Yoga blocks under the hips; stay at 6–7 out of 10.", "Front Split (right leg forward)": "Yoga blocks under the hips; stay at 6–7 out of 10.", "Middle Split": "Legs straight out to the sides, toes up, hips square; yoga blocks under the hips; stay at 6–7 out of 10.", "Frog Stretch": "Face down, knees wide, shins parallel, ankles in line with the knees; knees on the tape line; rock the hips back.", "Kneeling Lat Stretch": "Hands on a bench holding a bottle; chest sinks down.", "Doorway Chest Stretch": "Forearm on the door frame, elbow at shoulder height on the tape mark; step through gently.", "Foam-Roller Thoracic Extension": "Roller across the upper back just below the shoulder blades, hands behind the head; lean back over it; hips stay down.", "Foam Roll Calves": "Slow, pause on tight spots.", "Foam Roll Quads (or Massage Gun)": "Hip to knee, slow.", "Foam Roll Glutes": "Sit on it, ankle on the knee, lean to that side.", "Foam Roll Upper Back (arms overhead)": "Never the low back or neck.", "Massage Gun Touch-Up": "A parent holds it, lowest speed, big muscles only.", "Standing Quad Stretch": "Knees together, stand tall.", "Half-Turn Jumps (180°)": "Two-foot take-off and landing, arms pull in for the turn; stop at the first loud or caving landing.", "Wall Knee Press (Hip Abduction Hold)": "Stand side-on to the wall on the outside leg; the leg next to the wall is bent, foot lifted behind; push that knee out into the wall; stand tall.", "Airplane (Single-Leg Hip Hinge)": "Stand on one leg, hinge forward until the trunk is level, arms out, thumbs up; hips stay square.", "Camel Pose (kneeling backbend)": "Kneel, hands on the lower back; push the hips forward, lift the chest, head goes back last (layback and spiral line).", "Foam Roll IT Band (Side of the Thigh)": "Or the massage gun; stay on muscle, not bone.", "Towel Toe Curl (sitting)": "Heel stays down; pull the towel with the toes.", "Hip CARs": "Hand on the wall, standing leg stays down; lift the other knee to hip height, open it out, take it behind, bring it back; trunk and pelvis still.", "Superman Hold": "Lift the chest, long not crunched.", "Half-Kneeling Hip Flexor Stretch (hold)": "Tuck the tail under, stand tall."};
   Object.entries(R8_TIPS).forEach(([n, tip]) => ok(week.get(n) && week.get(n).cue === tip, "Rev 8: " + n + " — tip from the plan file: " + (week.get(n) || {}).cue));
-  const R8_DOSES = {"Band Toe Walk Sideways": "20 steps (10 each way)", "Towel Toe Curl, Sitting": "3 × 20 s each foot", "Hip CARs": "3 each way, each leg"};
+  const R8_DOSES = {"Lateral Band Walk (Band Toe Walk Sideways)": "20 steps (10 each way)", "Towel Toe Curl (sitting)": "3 × 20 s each foot", "Hip CARs": "3 each way, each leg"};
   Object.entries(R8_DOSES).forEach(([n, d]) => ok(week.get(n) && week.get(n).dose === d, "Rev 8: " + n + " — " + d));
   const S = data.STEPS;
-  ok(S.side.label === "Lateral moves" && S.ninety.label === "90-90 hip switch" && S.lunge.label === "Lateral lunge"
+  ok(S.side.label === "Lateral moves" && S.ninety.label === "90/90 hip switch" && S.lunge.label === "Lateral lunge"
      && S.balance.label === "Single-leg balance" && S.landings.label === "Drop landing", "Rev 8: station labels from the plan file");
   ok(Object.values(S).every(d => d.levels.slice(1).every(l => !l.cue)), "Rev 8: only step 1 carries a day-table tip");
   // Your answer 2: toes forward, not on tiptoe.
-  const toe = week.get("Band Toe Walk Sideways");
+  const toe = week.get("Lateral Band Walk (Band Toe Walk Sideways)");
   ok(toe && /toes forward/.test(toe.cue) && !/on the toes/.test(toe.cue), "Rev 8: band toe walk — toes forward: " + (toe || {}).cue);
   // Needs-a-look row 3: the calf raise is on a step, so Tue and Fri list a step.
-  ok(/edge of a step/.test(week.get("Single-Leg Calf Raise, Slow").cue), "Rev 8: calf raise on the edge of a step");
+  ok(/edge of a step/.test(week.get("Single-Leg Calf Raise (slow)").cue), "Rev 8: calf raise on the edge of a step");
   ok(["tuesday", "friday"].every(d => data.DAYS[d].equipment.includes("Step")), "Rev 8: Tue and Fri gear lists a step");
   ok(!["monday", "wednesday", "thursday", "saturday"].some(d => data.DAYS[d].equipment.includes("Step")), "Rev 8: only the calf days list a step");
   // Needs-a-look rows 1, 5, 7.
-  const tc = week.get("Towel Toe Curl, Sitting");
+  const tc = week.get("Towel Toe Curl (sitting)");
   ok(tc && tc.cue === "Heel stays down; pull the towel with the toes." && tc.dose === "3 × 20 s each foot"
      && tc.parentWatch === "The heel lifts, or the toes cramp" && tc.redFlag === "Heel down; smaller pulls"
      && tc.transfer === "Strong toes and arches in the boot", "Rev 8: towel toe curl, its own watch-for, fix and transfer");
   ok(S.twist.levels[4].name === "Single-Leg Pallof Press in Landing Position", "Rev 8: Twist step 5 on a single leg");
   ok(/^Two-foot take-off and landing/.test(week.get("Half-Turn Jumps (180°)").cue), "Rev 8: half turn, two feet");
   ok(/never a passive over-split/.test(week.get("Active Split Slide").cue), "Rev 8: split slide tip from the plan file");
-  ok(data.EXERCISE_HOWTO["Superman Hold"] && data.EXERCISE_HOWTO["Half-Kneeling Hip Flexor Hold"], "Rev 8: renamed Sunday holds keep their how-to");
+  ok(data.EXERCISE_HOWTO["Superman Hold"] && data.EXERCISE_HOWTO["Half-Kneeling Hip Flexor Stretch (hold)"], "Rev 8: renamed Sunday holds keep their how-to");
   ok(data.PRONUNCIATION_MAP["IT Band"] === "I T Band", "Rev 8: the voice spells IT Band");
+}
+
+/* REV 9 (2026-12-08): common, YouTube-findable names. The bracket keeps the old
+   name for the girl; the YouTube search must not carry it. 11 moves have their
+   own search name; a station step passes its search name through (D2). */
+{
+  const R9_SEARCH = {
+    "Kneeling Shin Stretch (Kneeling Ankle Stretch)": "Kneeling Shin Stretch",
+    "Streamline Vertical Jump (Streamline Jumps)": "Streamline Vertical Jump",
+    "Lateral Band Walk (Band Toe Walk Sideways)": "Lateral Band Walk",
+    "Superman Flutter Kicks (streamline arch)": "Superman Flutter Kicks",
+    "Off-Ice Spiral (reaching with a bottle)": "Off-Ice Spiral",
+    "Off-Ice Spin Positions (band: upright, sit, camel)": "Off-Ice Spin Positions",
+    "Half-Kneeling Hip Flexor Stretch (hold)": "Half-Kneeling Hip Flexor Stretch",
+    "Sleeper Stretch at Wall (standing)": "Sleeper Stretch at Wall",
+    "Lateral Crossover Skip (Crossover Skip)": "Lateral Crossover Skip",
+    "Drop Jump (Drop Landing and Rebound)": "Drop Jump",
+    "Camel Pose (kneeling backbend)": "Camel Pose",
+    // The video check (top-5 YouTube results, 2026-12-08) found the bracket sent
+    // "right leg forward" to a split-squat video; both sides search "Front Split".
+    "Front Split (left leg forward)": "Front Split",
+    "Front Split (right leg forward)": "Front Split"
+  };
+  const flat = (s) => String(s).toLowerCase().replace(/-/g, " ");
+  const r9Week = new Map(store.allPlanMoves().map(([, ex]) => [ex.name, ex]));
+  const here = Object.keys(R9_SEARCH).filter(n => r9Week.has(n));
+  ok(here.length === 9, "Rev 9: this app runs " + 9 + " of the 13 search-name moves (" + here.length + ")");
+  here.forEach(n => {
+    const q = data.videoSearchQuery(r9Week.get(n));
+    ok(flat(q).startsWith(flat(R9_SEARCH[n])) && !/[()]/.test(q), "Rev 9: " + n + " — YouTube search starts with the common name, no bracket: " + q);
+  });
+  // A station step keeps its own search name in the runner too, not only in the week list.
+  const dropStep = data.STEPS.landings.levels.findIndex(l => l.name === "Drop Jump (Drop Landing and Rebound)") + 1;
+  ok(dropStep > 0 && data.stationMove(data.STEPS, "landings", dropStep, {}).searchableName === "Drop Jump",
+     "Rev 9: the Drop Jump station step carries its search name");
+  // Per day: session length, station keys and doses are the same as before the rename (frozen on main).
+  localStorage.clear(); store.migrate();
+  const fs = await import("node:fs");
+  const before = JSON.parse(fs.readFileSync(new URL("./rev9-day-baseline.json", import.meta.url), "utf8"));
+  for (const d of data.WEEK_ORDER) for (const light of ["green", "yellow", "red"]) {
+    const c = engine.assembleCircuits(d, light);
+    const now = { secs: engine.estimateSessionSecs(c),
+      seq: c.map(ci => ci.block + ":" + (ci.exercises || []).map(e => (e.station || "-") + "|" + (e.dose || "") + "|" + (e.work ?? "") + "|" + (e.repsDetail || "")).join(";")) };
+    ok(JSON.stringify(now) === JSON.stringify(before[d][light]), "Rev 9: " + d + " " + light + " — same time (" + now.secs + " s), station keys and doses as before");
+  }
 }
 
 console.log(`✓ smoke tests passed (${passed} assertions)`);

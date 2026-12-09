@@ -21,7 +21,8 @@ export const PRONUNCIATION_MAP = {
   "Carioca": "Ka-ree-oh-ka",
   "Copenhagen Plank": "Copen-hah-gen Plank",
   "Hip CARs": "Hip Cars",
-  "IT Band": "I T Band"
+  "IT Band": "I T Band",
+  "90/90": "ninety ninety"
 };
 
 export const ENCOURAGEMENTS_BY_STYLE = {
@@ -239,7 +240,7 @@ export const EXERCISE_HOWTO = {
   "Touch-up — massage gun (parent)": { search: "massage gun technique legs safe use tutorial" }
 };
 /* Round 16 (Rev 8): the week's new names keep the how-to of the move they renamed. */
-for (const [was, now] of [["Calves — foam roller", "Foam Roll Calves"], ["Glutes — foam roller", "Foam Roll Glutes"], ["Touch-up — massage gun (parent)", "Massage Gun Touch-Up"], ["Superman", "Superman Hold"], ["Half-Kneeling Hip-Flexor Hold", "Half-Kneeling Hip Flexor Hold"]]) EXERCISE_HOWTO[now] = EXERCISE_HOWTO[was];
+for (const [was, now] of [["Calves — foam roller", "Foam Roll Calves"], ["Glutes — foam roller", "Foam Roll Glutes"], ["Touch-up — massage gun (parent)", "Massage Gun Touch-Up"], ["Superman", "Superman Hold"], ["Half-Kneeling Hip-Flexor Hold", "Half-Kneeling Hip Flexor Stretch (hold)"]]) EXERCISE_HOWTO[now] = EXERCISE_HOWTO[was];
 
 /* Best available YouTube search query for an exercise: a hand-picked
    query (biased toward a specific, kid-appropriate demo source) when
@@ -356,29 +357,29 @@ export const STEPS = {
   side: { label: "Lateral moves", tip: "Chest forward, hips turn",
     watch: "Chest turns sideways or the feet tangle", fix: "Go one step down and slower",
     transfer: "Hip turn for crossovers and footwork",
-    levels: [{ name: "Lateral Shuffle" }, { name: "Slow Carioca" }, { name: "Fast Carioca" }, { name: "Crossover Skip" }, { name: "Lateral Bound and Stick" }] },
-  ninety: { label: "90-90 hip switch", tip: "Tall chest, knees drop together", area: 7,
+    levels: [{ name: "Lateral Shuffle" }, { name: "Slow Carioca" }, { name: "Fast Carioca" }, { name: "Lateral Crossover Skip (Crossover Skip)", searchableName: "Lateral Crossover Skip warm up drill" }, { name: "Lateral Bound and Stick" }] },
+  ninety: { label: "90/90 hip switch", tip: "Tall chest, knees drop together", area: 7,
     watch: "Hands push off the floor or the chest falls back", fix: "Hands down until the chest stays tall",
     transfer: "Free hips for spirals and spins",
-    levels: [{ name: "90-90 Hip Switch, Hands on the Floor", cue: "Sit with both knees bent 90°, one leg in front and one to the side; drop both knees to the other side; tall chest" }, { name: "90-90 Hip Switch, No Hands" },
-      { name: "90-90 Hip Switch, Lean Forward" }, { name: "90-90 Hip Switch, Lift the Back Knee" },
-      { name: "90-90 Hip Switch to Stand, No Hands" }] },
+    levels: [{ name: "90/90 Hip Switch (hands on the floor)", cue: "Sit with both knees bent 90°, one leg in front and one to the side; drop both knees to the other side; tall chest" }, { name: "90/90 Hip Switch (no hands)" },
+      { name: "90/90 Hip Switch (lean forward)" }, { name: "90/90 Hip Switch (lift the back knee)" },
+      { name: "90/90 Hip Switch to Stand (no hands)" }] },
   lunge: { label: "Lateral lunge", tip: "Heel down, knee over the 2nd toe", area: 7,
     watch: "Heel lifts or the knee falls in past the toes", fix: "Smaller step; hold the box again",
     transfer: "Deep, safe knees for edges and landings",
-    levels: [{ name: "Lateral Lunge, Hands on a Box in Front", cue: "Box or chair in front for balance; sit back into one side, the other leg straight; heel down, knee over the 2nd toe" }, { name: "Lateral Lunge" }, { name: "Lateral Lunge with 2-s Pause" },
+    levels: [{ name: "Lateral Lunge (hands on a box in front)", cue: "Box or chair in front for balance; sit back into one side, the other leg straight; heel down, knee over the 2nd toe" }, { name: "Lateral Lunge" }, { name: "Lateral Lunge with 2-s Pause" },
       { name: "Cossack Squat" }, { name: "Cossack Squat with Twist Reach" }] },
   balance: { label: "Single-leg balance", tip: "Arch lifted", area: 10,
     watch: "The arch drops or the foot rolls in", fix: "Eyes open; go one step down",
     transfer: "A steady skating foot",
-    levels: [{ name: "Single-Leg Balance, Eyes Open", cue: "Lift the arch, three points of the foot down" }, { name: "Single-Leg Balance, Eyes Closed" },
-      { name: "Single-Leg Balance, Head Turns" }, { name: "Single-Leg Balance on a Cushion" },
+    levels: [{ name: "Single-Leg Balance (eyes open)", cue: "Lift the arch, three points of the foot down" }, { name: "Single-Leg Balance (eyes closed)" },
+      { name: "Single-Leg Balance (head turns)" }, { name: "Single-Leg Balance on a Cushion" },
       { name: "Single-Leg Balance in Landing Position" }] },
   landings: { label: "Drop landing", tip: "Quiet; hold 2 s", area: 4,
     watch: "Loud landing or the knees cave in", fix: "Lower box; land softer",
     transfer: "Soft, strong jump landings",
     levels: [{ name: "Drop Landing from a 20 cm Box", cue: "Step off (do not jump), land on both feet quietly, hold 2 s" }, { name: "Drop Landing from 30 cm" }, { name: "Single-Leg Drop Landing" },
-      { name: "Drop Landing and Rebound" }, { name: "Drop Landing with ¼ Turn" }] },
+      { name: "Drop Jump (Drop Landing and Rebound)", searchableName: "Drop Jump" }, { name: "Drop Landing with ¼ Turn" }] },
   pogo: { label: "Pogo hops", tip: "Stiff ankle, quick off the floor", area: 10,
     watch: "Heels touch down or the ankles go soft", fix: "Fewer hops, stiffer ankles",
     transfer: "Springy ankles for take-offs",
@@ -388,30 +389,30 @@ export const STEPS = {
     watch: "The low back lifts off the paper or the ball drops", fix: "Go one step down; reach slower",
     transfer: "A tight middle in the air",
     levels: [{ name: "Dead Bug Hold with a Ball Squeeze", cue: "On the back, hips and knees at 90°, arms straight up; push both hands into a ball resting on the knees; paper under the low back; stop when the ball drops" }, { name: "Dead Bug Single-Arm Reach" },
-      { name: "Dead Bug Reach with 0.5 L Bottle" }, { name: "Dead Bug, 1 L Bottle Overhead, Legs Take Turns" },
-      { name: "Hollow Hold, Ball Between the Feet, Bottle Hugged to the Chest" }] },
+      { name: "Dead Bug Reach with 0.5 L Bottle" }, { name: "Dead Bug (1 L bottle overhead, legs take turns)" },
+      { name: "Hollow Body Hold (ball between the feet, bottle hugged to the chest)" }] },
   sideplank: { label: "Side", tip: "Bottle on the top hip must not fall", area: 6,
     watch: "Hips sag or the bottle falls", fix: "Knees down; shorter hold",
     transfer: "A straight axis in spins and jumps",
-    levels: [{ name: "Kneeling Side Plank", cue: "On the forearm, elbow under the shoulder, knees bent; lift the hips into a straight line; water bottle on the top hip; stop when it falls" }, { name: "Full Side Plank" }, { name: "Side Plank with Band, Top-Leg Lift" },
-      { name: "Side Plank, Top Hand Holds a Bottle Up" }, { name: "Short-Lever Copenhagen Plank, Top Knee on a Bench" }] },
+    levels: [{ name: "Kneeling Side Plank", cue: "On the forearm, elbow under the shoulder, knees bent; lift the hips into a straight line; water bottle on the top hip; stop when it falls" }, { name: "Full Side Plank" }, { name: "Side Plank with Band (top-leg lift)" },
+      { name: "Side Plank (top hand holds a bottle up)" }, { name: "Short-Lever Copenhagen Plank (top knee on a bench)" }] },
   twist: { label: "Twist", tip: "Hands stay on the tape line", area: 6,
     watch: "The hands drift off the tape line", fix: "Step closer to the anchor for less pull",
     transfer: "A quiet upper body in spins",
-    levels: [{ name: "Half-Kneeling Pallof Press", cue: "Band at chest height to the side; the knee nearest the band is down; push the hands straight out from the chest and hold; hands stay on the tape line; then face the other way" }, { name: "Standing Pallof Press" }, { name: "Pallof Press, Out then Up" },
-      { name: "Spin-Position Holds with Band: Upright, Sit, Camel" }, { name: "Single-Leg Pallof Press in Landing Position" }] },
+    levels: [{ name: "Half-Kneeling Pallof Press", cue: "Band at chest height to the side; the knee nearest the band is down; push the hands straight out from the chest and hold; hands stay on the tape line; then face the other way" }, { name: "Standing Pallof Press" }, { name: "Pallof Press (out then up)" },
+      { name: "Off-Ice Spin Positions (band: upright, sit, camel)", searchableName: "Off-Ice Spin Positions" }, { name: "Single-Leg Pallof Press in Landing Position" }] },
   hip: { label: "Hip", tip: "Band above the knees stays tight; then a bottle on the hip", area: 13,
     watch: "The band goes slack (knees fall in) or the hips drop", fix: "Both feet down; shorter hold",
     transfer: "Strong hips for take-offs and landings",
     levels: [{ name: "Glute Bridge Hold", cue: "On the back, feet hip-width; mini band above the knees stays tight; hips up in a straight line" }, { name: "Glute Bridge March" },
       { name: "Single-Leg Glute Bridge", base: { eachSide: true } },
-      { name: "Single-Leg Bridge, Feet on a Step", base: { eachSide: true } },
-      { name: "Single-Leg Hip Thrust, Shoulders on the Couch, 2-s Hold", base: { eachSide: true } }] },
+      { name: "Single-Leg Bridge (feet on a step)", base: { eachSide: true } },
+      { name: "Single-Leg Hip Thrust (shoulders on the couch, 2-s hold)", base: { eachSide: true } }] },
   back: { label: "Back", tip: "Small ball between the ankles must not drop", area: 11,
     watch: "The ball drops or the neck cranks up", fix: "Arms by the sides; smaller lift",
     transfer: "A long back for spirals and laybacks",
-    levels: [{ name: "Superman Hold, Arms by the Sides", cue: "Bottles in the hands; small ball between the ankles must not drop" }, { name: "Superman Hold, Y Arms" }, { name: "Superman Hold, Streamline Arms" },
-      { name: "Superman Hold, Streamline Arms, Small Kicks" }, { name: "Standing Spiral, Reaching with a Bottle" }] }
+    levels: [{ name: "Superman Hold (arms by the sides)", cue: "Bottles in the hands; small ball between the ankles must not drop" }, { name: "Superman Hold (Y arms)" }, { name: "Superman Hold (streamline arms)" },
+      { name: "Superman Hold (streamline arms, small kicks)" }, { name: "Off-Ice Spiral (reaching with a bottle)", searchableName: "Off-Ice Spiral" }] }
 };
 
 /* ROUND 16 PR 3 — the force-line check (Grown-up Zone › Form check).
@@ -455,7 +456,7 @@ const PULL = X({ name: "Pull-Ups", block: "main", driver: "reps", leadInSeconds:
   cue: "Overhand grip from a dead hang; chin over the bar, no swing.",
   parentWatch: "Kicking, swinging or half reps", fix: "Count clean reps only; rest, then set 2",
   transfer: "Strong arms and back for lifts and jump arms" });
-const CALF = X({ name: "Single-Leg Calf Raise, Slow", block: "main", driver: "reps",
+const CALF = X({ name: "Single-Leg Calf Raise (slow)", block: "main", driver: "reps",
   prescription: { reps: 5, sides: 2, sideWord: "leg", tempo: [3, 3, 1] }, tempoWords: ["Up", "Hold", "Down"],
   remindSecs: 70, change: STATION_CHANGE, dose: "5 each leg · up 3 s, hold 3 s, down", area: 15,
   cue: "On the edge of a step, one hand on the wall, backpack on; heel below the step, up 3 s, hold 3 s at the top, down.",
@@ -486,7 +487,7 @@ const PHYSIO_R2_O = ({ name: "Airplane (Single-Leg Hip Hinge)", block: "main", d
   cue: "Stand on one leg, hinge forward until the trunk is level, arms out, thumbs up; hips stay square.",
   parentWatch: "The hips tip open or the knee caves in", fix: "Smaller hinge; hand on a wall",
   transfer: "Hip control on the landing leg" });
-const PHYSIO_R3_O = ({ name: "Band Toe Walk Sideways", block: "main", driver: "reps", setup: true,
+const PHYSIO_R3_O = ({ name: "Lateral Band Walk (Band Toe Walk Sideways)", searchableName: "Lateral Band Walk", block: "main", driver: "reps", setup: true,
   prescription: { reps: 20, unit: "steps", secondsPerRep: 1.5 }, change: STATION_CHANGE, dose: "20 steps (10 each way)", area: 10,
   note: "band above the ankles",
   cue: "Band just above the ankles; toes forward; one hand on the kitchen counter.",
@@ -502,14 +503,14 @@ export const TOP7_OF = Object.fromEntries([
 const M = (o) => X({ block: "morning", driver: "time", ...o });
 export const MORNING = [
   M({ name: "Warm Up: March or Jumping Jacks", parentWatch: "Stopping before 60 s", fix: "Keep moving the full 60 s", transfer: "A warm body stretches further, safely", work: 60, dose: "60 s", cue: "Get warm before stretching." }),
-  M({ name: "Front Split, Left Leg Forward", parentWatch: "Pain past 7 of 10, or bouncing", fix: "Add a block; ease back to 6–7", transfer: "Splits for spirals and split jumps", work: 90, timedSets: 3, setRest: 10, dose: "3 × 30 s, 10 s rest", area: 14,
+  M({ name: "Front Split (left leg forward)", searchableName: "Front Split", parentWatch: "Pain past 7 of 10, or bouncing", fix: "Add a block; ease back to 6–7", transfer: "Splits for spirals and split jumps", work: 90, timedSets: 3, setRest: 10, dose: "3 × 30 s, 10 s rest", area: 14,
       cue: "Yoga blocks under the hips; stay at 6–7 out of 10." }),
-  M({ name: "Front Split, Right Leg Forward", parentWatch: "Pain past 7 of 10, or bouncing", fix: "Add a block; ease back to 6–7", transfer: "Splits for spirals and split jumps", work: 90, timedSets: 3, setRest: 10, dose: "3 × 30 s, 10 s rest", area: 14,
+  M({ name: "Front Split (right leg forward)", searchableName: "Front Split", parentWatch: "Pain past 7 of 10, or bouncing", fix: "Add a block; ease back to 6–7", transfer: "Splits for spirals and split jumps", work: 90, timedSets: 3, setRest: 10, dose: "3 × 30 s, 10 s rest", area: 14,
       cue: "Yoga blocks under the hips; stay at 6–7 out of 10." }),
   M({ name: "Middle Split", parentWatch: "Pain past 7 of 10, or bouncing", fix: "Add a block; ease back to 6–7", transfer: "Turned-out hips for spirals and spread eagles", work: 90, timedSets: 3, setRest: 10, dose: "3 × 30 s, 10 s rest", area: 7,
       cue: "Legs straight out to the sides, toes up, hips square; yoga blocks under the hips; stay at 6–7 out of 10." }),
   M({ name: "Frog Stretch", parentWatch: "Knees off the tape line, or pain past 7", fix: "Knees back on the line; ease to 6–7", transfer: "Turned-out hips for spirals and spread eagles", work: 70, dose: "70 s", area: 7, cue: "Face down, knees wide, shins parallel, ankles in line with the knees; knees on the tape line; rock the hips back." }),
-  M({ name: "Kneeling Backbend (Camel)", parentWatch: "A pinch in the low back, or pain past 7", fix: "Squeeze the glutes; lean back less", transfer: "A back for laybacks and spirals", work: 70, dose: "70 s", area: 11, cue: "Kneel, hands on the lower back; push the hips forward, lift the chest, head goes back last (layback and spiral line)." }),
+  M({ name: "Camel Pose (kneeling backbend)", searchableName: "Camel Pose", parentWatch: "A pinch in the low back, or pain past 7", fix: "Squeeze the glutes; lean back less", transfer: "A back for laybacks and spirals", work: 70, dose: "70 s", area: 11, cue: "Kneel, hands on the lower back; push the hips forward, lift the chest, head goes back last (layback and spiral line)." }),
   M({ name: "Kneeling Lat Stretch", parentWatch: "Arms out of one line, or low back sags", fix: "Bottle back in line; chest down less", transfer: "Free shoulders for arms overhead", work: 60, dose: "60 s", area: 11, cue: "Hands on a bench holding a bottle; chest sinks down." }),
   M({ name: "Doorway Chest Stretch", parentWatch: "Elbow off the tape mark, or a pinch", fix: "Elbow on the mark; step through less", transfer: "An open chest for a tall line", work: 60, eachSide: true, dose: "30 s each side", area: 5, cue: "Forearm on the door frame, elbow at shoulder height on the tape mark; step through gently." }),
   M({ name: "Foam-Roller Thoracic Extension", parentWatch: "The hips lift", fix: "Hips down; smaller bend", transfer: "A tall line in spins and laybacks", work: 60, dose: "60 s", area: 11, cue: "Roller across the upper back just below the shoulder blades, hands behind the head; lean back over it; hips stay down." })
@@ -539,7 +540,7 @@ export const DAYS = {
     mantra: "Quiet spins. Strong shoulders.", iceLoad: "pm",
     timeLo: 21.5, timeHi: 21.5,
     equipment: ["Backpack", "Step", "Resistance band", "Small ball", "Water bottles", "Mat"],
-    prSentinel: "Single-Leg Calf Raise, Slow — clean reps each leg",
+    prSentinel: "Single-Leg Calf Raise (slow) — clean reps each leg",
     blocks: { warmup: [W.side, W.lunge, W.landings],
       main: [CALF, C.front, C.side, C.twist, C.hip, C.back] }
   }),
@@ -569,7 +570,7 @@ export const DAYS = {
     mantra: "Sweat in training, no tears in competition.", iceLoad: "pm",
     timeLo: 25.5, timeHi: 25.5,
     equipment: ["Backpack", "Step", "Resistance band", "Small ball", "Water bottles", "Mat"],
-    prSentinel: "Single-Leg Calf Raise, Slow — clean reps each leg",
+    prSentinel: "Single-Leg Calf Raise (slow) — clean reps each leg",
     blocks: { warmup: [W.skips, W.ninety, W.balance],
       main: [CALF, C.front, C.twist, C.hip, C.back, PHYSIO] }
   }),
@@ -601,18 +602,18 @@ export const DAYS = {
       { block: "recovery", name: "Foam Roll Calves", parentWatch: "Rolling fast, or holding the breath on a sore spot", redFlag: "Slow down; stop on the spot and breathe", transfer: "Fresh calves for jumps", area: 15, dose: "60s/side", cue: "Slow, pause on tight spots.", why: "Rope and landing volume lands here." },
       { block: "recovery", name: "Foam Roll Quads (or Massage Gun)", parentWatch: "Rolling fast, or holding the breath on a sore spot", redFlag: "Slow down; stop on the spot and breathe", transfer: "Fresh legs for landings", area: 8, dose: "60s/side", cue: "Hip to knee, slow.", why: "Jump days." },
       { block: "recovery", name: "Foam Roll Glutes", parentWatch: "Rolling fast, or holding the breath on a sore spot", redFlag: "Slow down; stop on the spot and breathe", transfer: "Loose hips for take-offs", area: 13, dose: "45s/side", cue: "Sit on it, ankle on the knee, lean to that side.", why: "Bridges and landings." },
-      { block: "recovery", name: "Foam Roll Upper Back, Arms Overhead", parentWatch: "Rolling onto the low back or neck", redFlag: "Stay between the shoulder blades", transfer: "A tall line in spins", area: 11, dose: "60s", cue: "Never the low back or neck.", why: "Pull work." },
+      { block: "recovery", name: "Foam Roll Upper Back (arms overhead)", parentWatch: "Rolling onto the low back or neck", redFlag: "Stay between the shoulder blades", transfer: "A tall line in spins", area: 11, dose: "60s", cue: "Never the low back or neck.", why: "Pull work." },
       { block: "recovery", name: "Massage Gun Touch-Up", parentWatch: "Gun on the spine or neck, or it hurts", redFlag: "Lowest speed; on the muscle only", transfer: "An easier start to the new week", work: 120, dose: "2 min", cue: "A parent holds it, lowest speed, big muscles only.", why: "Parent only." },
       { block: "recovery", name: "Foam Roll IT Band (Side of the Thigh)", parentWatch: "Rolling fast, or onto the knee or hip bone", redFlag: "Slow down; stay on the muscle", transfer: "Loose outer thighs for edges", area: 8, work: 240, eachSide: true, dose: "2 × 1 min each side",
         cue: "Or the massage gun; stay on muscle, not bone.", why: "Physio stretch." }
     ],
     recoveryHolds: [
       X({ name: "Standing Quad Stretch", parentWatch: "Knee swings forward or out, or the back arches", fix: "Knees together; hold the wall", transfer: "A loose front of thigh for landings", area: 8, block: "recovery", driver: "reps", prescription: { reps: 3, sides: 2, holdSeconds: 20, sideWord: "leg" }, dose: "3 × 20 s each leg", cue: "Knees together, stand tall." }),
-      X({ name: "Towel Toe Curl, Sitting", parentWatch: "The heel lifts, or the toes cramp", fix: "Heel down; smaller pulls", transfer: "Strong toes and arches in the boot", area: 15, block: "recovery", driver: "reps", prescription: { reps: 3, sides: 2, holdSeconds: 20 }, dose: "3 × 20 s each foot", cue: "Heel stays down; pull the towel with the toes." }),
+      X({ name: "Towel Toe Curl (sitting)", parentWatch: "The heel lifts, or the toes cramp", fix: "Heel down; smaller pulls", transfer: "Strong toes and arches in the boot", area: 15, block: "recovery", driver: "reps", prescription: { reps: 3, sides: 2, holdSeconds: 20 }, dose: "3 × 20 s each foot", cue: "Heel stays down; pull the towel with the toes." }),
       X({ name: "Hip CARs", parentWatch: "The pelvis or trunk moves, or the body tips", fix: "Hand on a wall; smaller circle", transfer: "Free hips for spins and spirals", area: 7, block: "recovery", driver: "reps", prescription: { reps: 3, sides: 2, dirs: 2 }, dose: "3 each way, each leg", cue: "Hand on the wall, standing leg stays down; lift the other knee to hip height, open it out, take it behind, bring it back; trunk and pelvis still." }),
       X({ name: "Superman Hold", parentWatch: "Your neck craning up and your arms flapping fast", fix: "Lift lower, look at the floor, and hold the shape still", transfer: "A long back for spirals and laybacks", area: 11, block: "recovery", driver: "reps", prescription: { reps: 3, holdSeconds: 8 }, dose: "3 × 8 s", cue: "Lift the chest, long not crunched.", searchableName: "superman thoracic extension hold" }),
       X({ name: "Active Split Slide", parentWatch: "Your pelvis twisting to let you slide further", fix: "Slide less far and keep both hip bones facing the same way", transfer: "Splits for spirals and split jumps", area: 14, block: "recovery", driver: "time", work: 60, eachSide: true, dose: "30 s each side", cue: "Socks on a smooth floor; slide slowly into the front split only as far as she controls, then pull back with the legs; hips square; never a passive over-split.", searchableName: "active split flexibility drill" }),
-      X({ name: "Half-Kneeling Hip Flexor Hold", parentWatch: "Low back arches or the chest leans", fix: "Tuck the tail under; stand taller", transfer: "Long hips for spirals and a tall line", area: 7, block: "recovery", driver: "time", work: 60, eachSide: true, dose: "30 s each side", cue: "Tuck the tail under, stand tall.", searchableName: "half kneeling hip flexor stretch" })
+      X({ name: "Half-Kneeling Hip Flexor Stretch (hold)", parentWatch: "Low back arches or the chest leans", fix: "Tuck the tail under; stand taller", transfer: "Long hips for spirals and a tall line", area: 7, block: "recovery", driver: "time", work: 60, eachSide: true, dose: "30 s each side", cue: "Tuck the tail under, stand tall.", searchableName: "half kneeling hip flexor stretch" })
     ],
     blocks: { warmup: [], main: [] },
     prepMenu: []
@@ -737,7 +738,7 @@ export const RANK_LORE = {
   "First Glide":   { chapter: "Chapter 1 · The Frozen Pond", story: "Every champion's story starts with one push. The first glide is wobbly and short — and that's exactly how it's supposed to be. You showed up, you pushed off, and the ice remembered you. Courage comes before skill, always.", skate: "This is your body learning to balance over one blade — the base of everything.", fact: "Ice is slippery because your blade melts a micro-thin layer of water as it glides — you're really skating on water!" },
   "Snowflake":     { chapter: "Chapter 1 · The Frozen Pond", story: "No two snowflakes are the same — and no two skaters are either. You've stopped copying and started finding YOUR way of moving: your rhythm, your carriage, your line. Light, unique, unafraid to fall and float back up.", skate: "Soft knees and light landings — falling quietly is a skill, and you're building it.", fact: "Every snowflake has exactly six sides, but scientists have never found two identical ones." },
   "Frost Spinner": { chapter: "Chapter 2 · The Practice Rink", story: "The world blurs, but you don't. A spinner learns the biggest secret on the ice: the calmer your centre, the faster you can turn. While everything whirls around you, your crown stays tall and your core stays quiet.", skate: "Your spin-board holds become real spins here — centred, stacked, unhurried.", fact: "Elite skaters spin up to 6 times per second — faster than a ceiling fan — and train their brains to ignore the dizziness." },
-  "Edge Dancer":   { chapter: "Chapter 2 · The Practice Rink", story: "Now the blade sings. An edge dancer doesn't fight the ice — she leans into it and lets the curve carry her. Inside edge, outside edge, one smooth line into the next. This is where skating stops being steps and starts being dancing.", skate: "Side planks, up to the Short-Lever Copenhagen Plank, Top Knee on a Bench, built this: your edges hold because your middle does.", fact: "A skating blade has TWO edges with a hollow groove between them — every curve you carve uses just one edge at a time." },
+  "Edge Dancer":   { chapter: "Chapter 2 · The Practice Rink", story: "Now the blade sings. An edge dancer doesn't fight the ice — she leans into it and lets the curve carry her. Inside edge, outside edge, one smooth line into the next. This is where skating stops being steps and starts being dancing.", skate: "Side planks, up to the Short-Lever Copenhagen Plank (top knee on a bench), built this: your edges hold because your middle does.", fact: "A skating blade has TWO edges with a hollow groove between them — every curve you carve uses just one edge at a time." },
   "Axel Rising":   { chapter: "Chapter 3 · The Cold Air", story: "The axel is the only jump that takes off facing FORWARD — a leap of pure bravery into an extra half-turn. Rising means you're not afraid of the hard thing anymore; you take off toward it. Land, freeze, smile, again.", skate: "Every Half-Turn Jump and frozen landing was practice for this exact moment.", fact: "The axel is named after Axel Paulsen, who first landed it in 1882 — on speed-skating blades!" },
   "Ice Star":      { chapter: "Chapter 3 · The Cold Air", story: "A star doesn't shine because someone is watching — it shines because that's what it is. Your practice habits glow now: you check your own axis, grade your own landings, coach your own corrections. The work became part of you.", skate: "The 4 self-checks out loud — stacked, no lean, quiet checkout, no gripping — are YOUR voice now.", fact: "Starlight you see tonight left its star years ago — steady work, like starlight, shows up later and lasts." },
   "Rink Royalty":  { chapter: "Chapter 4 · The Big Ice", story: "The rink is yours now. Royalty isn't about a crown — it's about how you carry yourself when a program gets hard: tall, calm, generous to other skaters, brave on the big ice. Younger skaters watch how you practice. That's the real crown.", skate: "Strength, spins, landings, and grace — the whole week's work, skating as one.", fact: "Olympic rinks are 30×60 metres — big enough that a full program can cover more than a kilometre of skating." },
@@ -826,15 +827,15 @@ export const PRIZE_POOL = [
 export const KID_COACHING = {
   /* Round 16 (Rev 8): the short card form of a long tip from the plan file;
      the session screen shows the full tip. */
-  "90-90 Hip Switch, Hands on the Floor": { cue: "Drop both knees to the other side; tall chest." },
+  "90/90 Hip Switch (hands on the floor)": { cue: "Drop both knees to the other side; tall chest." },
   "Dead Bug Hold with a Ball Squeeze": { cue: "Push both hands into the ball; stop when it drops." },
   "Kneeling Side Plank": { cue: "Hips in a straight line; bottle on the top hip." },
   "Half-Kneeling Pallof Press": { cue: "Push the hands out and hold; hands on the tape line." },
   "Glute Bridge Hold": { cue: "Mini band stays tight; hips up in a straight line." },
-  "Band Toe Walk Sideways": { cue: "Band just above the ankles; toes forward." },
-  "Lateral Lunge, Hands on a Box in Front": { cue: "Sit back into one side; knee over the 2nd toe." },
-  "Single-Leg Calf Raise, Slow": { cue: "Heel below the step; up 3 s, hold 3 s, down." },
-  "Superman Hold, Arms by the Sides": { cue: "Bottles in the hands; the ball must not drop." },
+  "Lateral Band Walk (Band Toe Walk Sideways)": { cue: "Band just above the ankles; toes forward." },
+  "Lateral Lunge (hands on a box in front)": { cue: "Sit back into one side; knee over the 2nd toe." },
+  "Single-Leg Calf Raise (slow)": { cue: "Heel below the step; up 3 s, hold 3 s, down." },
+  "Superman Hold (arms by the sides)": { cue: "Bottles in the hands; the ball must not drop." },
   "Nordic Hamstring Lower": { cue: "A parent holds the ankles; lower slowly." },
   "Middle Split": { cue: "Legs straight out to the sides; stay at 6–7 out of 10." },
   "Frog Stretch": { cue: "Knees on the tape line; rock the hips back." },
@@ -844,7 +845,7 @@ export const KID_COACHING = {
   "Airplane (Single-Leg Hip Hinge)": { cue: "Hinge until the trunk is level; hips stay square." },
   "Half-Turn Jumps (180°)": { cue: "Two-foot take-off and landing; arms pull in." },
   "Hip CARs": { cue: "Knee up, out, behind, back; trunk and pelvis still." },
-  "Kneeling Backbend (Camel)": { cue: "Push the hips forward, lift the chest, head last." },
+  "Camel Pose (kneeling backbend)": { cue: "Push the hips forward, lift the chest, head last." },
   "Eccentric Step-Down": { watch: "Your standing knee drifting inward while you lower",
                            fix: "Step down from a lower box and keep the knee tracking over the toe" },
   "Turn-and-Stick Single-Leg Landing": { watch: "Landing and then hopping, instead of freezing on the spot",
@@ -1248,12 +1249,12 @@ export const SESSION_QUIZ = [
     { t: "Grip strength for holding the boards", ok: false },
     { t: "Bigger arms, so the pull-in is faster", ok: false } ] },
 
-  { id: "spinholds", tier: 1, q: "Spin-Position Holds with the band — upright, sit, camel. What is the band training?", why: "The band tries to turn you. Holding the shape still is the job your upper body does in a spin.", opts: [
+  { id: "spinholds", tier: 1, q: "Off-Ice Spin Positions with the band — upright, sit, camel. What is the band training?", why: "The band tries to turn you. Holding the shape still is the job your upper body does in a spin.", opts: [
     { t: "A quiet upper body that doesn't twist in spins", ok: true },
     { t: "Getting used to being dizzy so it stops bothering you", ok: false },
     { t: "Spinning faster by pulling the arms in harder", ok: false } ] },
 
-  { id: "copenhagen", tier: 1, q: "Short-Lever Copenhagen Plank, Top Knee on a Bench — it works the inside of the leg. Why does a skater want that?", why: "Every edge pushes sideways. The inside of the leg is what holds the knee over the toe when it does.", opts: [
+  { id: "copenhagen", tier: 1, q: "Short-Lever Copenhagen Plank (top knee on a bench) — it works the inside of the leg. Why does a skater want that?", why: "Every edge pushes sideways. The inside of the leg is what holds the knee over the toe when it does.", opts: [
     { t: "It holds the knee over the toe when you push on an edge", ok: true },
     { t: "It makes the free leg easier to lift behind you", ok: false },
     { t: "It stops your ankles rolling inside the boot", ok: false } ] },
@@ -1266,7 +1267,7 @@ export const SESSION_QUIZ = [
   { id: "fixlanding", tier: 2, after: "freeze", q: "Your landings keep travelling instead of stopping. Which land move goes after that?", why: "Fix the checkout where you can hold it still, then take it to the ice.", opts: [
     { t: "Drop Landing — the same landing, held 2 s", ok: true },
     { t: "Half-Turn Jumps — you need a stronger take-off", ok: false },
-    { t: "Spin-Position Holds — your axis must be off", ok: false } ] },
+    { t: "Off-Ice Spin Positions — your axis must be off", ok: false } ] },
 
   { id: "kneein", tier: 2, after: "balance", q: "Your knee dives inward as you land. What does that mean and what changes?", why: "Knee over toe, every time. A knee that dives in is the landing leg giving up — go lower and slower until it stops.", opts: [
     { t: "The landing leg is losing control — go lower, slower, knee over toe", ok: true },
@@ -1288,7 +1289,7 @@ export const SESSION_QUIZ = [
     { t: "Bracing after means you get one more breath in first", ok: false },
     { t: "It makes no difference as long as you brace at some point", ok: false } ] },
 
-  { id: "toewalk", tier: 2, after: "balance", q: "Band Toe Walk Sideways — your toes keep turning out. What do you change?", why: "Toes forward is the move. Smaller steps keep the band tight and the hips working.", opts: [
+  { id: "toewalk", tier: 2, after: "balance", q: "Lateral Band Walk (Band Toe Walk Sideways) — your toes keep turning out. What do you change?", why: "Toes forward is the move. Smaller steps keep the band tight and the hips working.", opts: [
     { t: "Smaller steps, and keep the band tight", ok: true },
     { t: "Bigger steps so you finish faster", ok: false },
     { t: "Take the band off so it stops pulling", ok: false } ] }

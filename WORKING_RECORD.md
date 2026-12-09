@@ -487,3 +487,6 @@ Deviation audit follow-ups F1–F4 (approved 2026-12-07): Other clip chip label,
 ## Round 2026-12-08 — Prize amnesty cutoff fixed (shared core)
 Problem, fix, proof and the open item live in the swim record (Swimming-Dryland-Timer WORKING_RECORD.md, "Prize amnesty cutoff fixed"). Same `core/` here on branch `claude/prize-redemption-history-pg8eq9`; sw.js v36 → v37. Skate's amnesty first shipped 14 Sep; the shared fixed cutoff of 4 Sep forgives fewer here, never more.
 Given-back prize list with "Mark used" added in the same round (same `core/`); details in the swim record.
+
+## Round 2026-12-08 — Common exercise names (Rev 9, shared core)
+Row RV-20 in the swim record (Swimming-Dryland-Timer WORKING_RECORD.md, "Common exercise names (Rev 9)"): 33 skate moves renamed (26 shared, 7 skate only), `searchableName` on 7 moves + both Front Splits, same `core/` on branch `claude/rev9-common-names`; sw.js v37 → v38. Skate searches checked on YouTube: Off-Ice Spiral, Off-Ice Spin Positions and Camel Pose show figure-skating or yoga demos of the right shape; Half-Kneeling Hip Flexor Stretch keeps its hand-picked search.
