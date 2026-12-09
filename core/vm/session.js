@@ -446,7 +446,15 @@ export function buildSessionVM(state) {
      mismatch, so the last round had no active dot at all. The day's own ask is
      what every other number on this screen uses (see dayRoundsAsked). */
   const roundsShown = Math.max(Number(sess.dayRoundsPlanned) || 0, circuit.rounds || 0);
-  const roundLabelText = circuit.block === "main" && roundsShown > 1 ? ("Round " + sess.round + " of " + roundsShown) : "";
+  /* A block other than the main set that runs in rounds (the round 16 warm-up,
+     2 rounds) names its round too: the coach says "Round 1 done", so the screen
+     has to say which round she is in. Its count is its own, not the day's main
+     rounds; a resumed sitting's first round starts at roundBase. */
+  const ownBase = Number(circuit.roundBase);
+  const ownRoundsTotal = circuit.block === "main" ? 0
+    : (Number.isFinite(ownBase) ? ownBase - 1 : 0) + (Number(circuit.rounds) || 0);
+  const ownRoundText = ownRoundsTotal > 1 ? "Round " + sess.round + " of " + ownRoundsTotal : "";
+  const roundLabelText = circuit.block === "main" ? (roundsShown > 1 ? ("Round " + sess.round + " of " + roundsShown) : "") : ownRoundText;
 
   const stageTitle =
     phase === "greeting" ? "Ready?" :
@@ -524,7 +532,7 @@ export function buildSessionVM(state) {
      strip it was written for is gone, but the field is the one thing that told
      us this belongs to the block, and removing it would only move the coupling
      somewhere less obvious. */
-  const roundShort = !showRoundLine ? ""
+  const roundShort = !showRoundLine ? ownRoundText
     : mainFinished ? roundsCounted + " of " + roundsShown + " done"
     : "Round " + sess.round + " of " + roundsShown;
   const roundDots = showRoundLine ? Array.from({ length: roundsShown }, (_, i) => ({

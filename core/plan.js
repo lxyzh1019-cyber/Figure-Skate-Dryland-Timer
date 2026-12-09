@@ -585,6 +585,9 @@ export function stationMove(steps, key, step, base = {}) {
     // old name). Left out, X() falls back to the full name as before.
     searchableName: lvl.searchableName,
     cue: lvl.cue || def.tip || "",
+    // A step's own spoken setup line ("Hold still. Squeeze the ball hard."):
+    // said with the move's name, and when the move starts after a rest.
+    ...(lvl.reset ? { reset: lvl.reset } : {}),
     parentWatch: lvl.watch || def.watch || null,
     fix: lvl.fix || def.fix || null,
     transfer: lvl.transfer != null ? lvl.transfer : (def.transfer || ""),

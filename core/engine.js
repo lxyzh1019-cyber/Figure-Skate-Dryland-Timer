@@ -661,6 +661,15 @@ function countdown(seconds, opts = {}) {
   });
 }
 
+/* A hold of 30 s or more used to be silent from "Go" to the last three beeps.
+   The coach now calls "20 seconds left" and "10 seconds left" (owner, 9 Dec,
+   F3). Only when the coach is free: a call never talks over another line. Not
+   for an open-ended round (Sunday rope), which her Done ends. */
+function timeLeftCalls(secs, ex) {
+  if (!(secs >= 30) || (ex && ex.openEnded)) return {};
+  return { onTick: rem => { if (rem === 20 || rem === 10) speakIfIdle(`${rem} seconds left`); } };
+}
+
 function sleep(ms) {
   return new Promise(resolve => {
     const started = Date.now();
@@ -2691,6 +2700,7 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
       setPhase("reps");
       if (hasLeadIn) await announce("Go.");
       else if (!preAnnounced) await announce(openingLine(ex, "Go."));
+      else if (ex.reset) await announce(ex.reset);
       preAnnounced = false;
       if (sess.abort) return finalize(false);
       if (wentBack()) { back(); continue; }
@@ -2706,6 +2716,9 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
       setPhase("work");
       if (hasLeadIn) await announce("Go.");
       else if (!preAnnounced) await announce(openingLine(ex, ex.eachSide ? "Left side first. Three, two, one, go." : "Three, two, one, go."));
+      /* After a rest that ran out the coach has said only "Go": a move with its
+         own setup line ("Hold still…") says it now, before the clock starts. */
+      else if (ex.reset) await announce(ex.reset + (ex.eachSide ? " Left side first." : ""));
       preAnnounced = false;
       if (sess.abort) return finalize(false);
       if (wentBack()) { back(); continue; }
@@ -2742,7 +2755,7 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
             if (sess.abort) return finalize(false);
             if (wentBack()) break;
           }
-          const rh = await countdown(hold);
+          const rh = await countdown(hold, timeLeftCalls(hold, ex));
           if (rh === "abort") return finalize(false);
           // Done on an open-ended round (500 skips reached) ends that round only.
           if (rh === "cut" && ex.openEnded) continue;
@@ -2753,7 +2766,7 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
       } else if (ex.eachSide) {
         const half = Math.floor(work / 2);
         sess.sideLabel = `${half}s left side`; sess.sideName = "left side";
-        const r3 = await countdown(half);
+        const r3 = await countdown(half, timeLeftCalls(half, ex));
         if (r3 === "abort") return finalize(false);
         if (r3 === "back") { back(); continue; }
         if (r3 !== "skip") {
@@ -2773,14 +2786,14 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
             await announce(ex.name + " — right side. Three, two, one, go.");
             if (sess.abort) return finalize(false);
             if (wentBack()) { back(); continue; }
-            const r5 = await countdown(half);
+            const r5 = await countdown(half, timeLeftCalls(half, ex));
             if (r5 === "abort") return finalize(false);
             if (r5 === "back") { back(); continue; }
           }
         }
         sess.sideLabel = ""; sess.sideName = "";
       } else {
-        const r6 = await countdown(work);
+        const r6 = await countdown(work, timeLeftCalls(work, ex));
         if (r6 === "abort") return finalize(false);
         if (r6 === "back") { back(); continue; }
       }

@@ -490,3 +490,6 @@ Given-back prize list with "Mark used" added in the same round (same `core/`); d
 
 ## Round 2026-12-08 — Common exercise names (Rev 9, shared core)
 Row RV-20 in the swim record (Swimming-Dryland-Timer WORKING_RECORD.md, "Common exercise names (Rev 9)"): 33 skate moves renamed (26 shared, 7 skate only), `searchableName` on 7 moves + both Front Splits, same `core/` on branch `claude/rev9-common-names`; sw.js v37 → v38. Skate searches checked on YouTube: Off-Ice Spiral, Off-Ice Spin Positions and Camel Pose show figure-skating or yoga demos of the right shape; Half-Kneeling Hip Flexor Stretch keeps its hand-picked search.
+
+## Round 2026-12-09 — Clear steps (owner's D5 A, D6 A, D7, F1–F3, shared core)
+Rows RV-21 to RV-27 in the swim record (Swimming-Dryland-Timer WORKING_RECORD.md, "Clear steps"). Skate-only steps: Off-Ice Spin Positions (about 6 s each position) and Off-Ice Spiral (no ball; switch legs at "20 seconds left") get their own tip and line. Same `core/`; sw.js v38 → v39.
