@@ -376,7 +376,10 @@ ok(/CACHE_PREFIX/.test(swSrc) && /k\.startsWith\(CACHE_PREFIX\)/.test(swSrc),
      once per ROUND — three numbers, three sources, printed together. */
   const vm = tvm.buildTodayVM({ selectedDay: dayKey, expanded: {}, isWide: true });
   const st = engine.dayPlanState(dayKey);
-  same(vm.blocks.reduce((a, b) => a + b.count, 0), st.planned,
+  /* The stretch row (D1 A, Dec 2026) is the morning's own sitting, not part
+     of the day's training plan, so it is left out of this sum. */
+  ok(vm.blocks[0] && vm.blocks[0].key === "morning", "the peek list starts with the stretch");
+  same(vm.blocks.filter(b => b.key !== "morning").reduce((a, b) => a + b.count, 0), st.planned,
     "the panel adds up to everything the day asks for, prep and every round included");
   same(vm.blocks.some(b => b.key === "prep"), st.blocks.some(b => b.block === "prep"),
     "and it shows the prep block exactly when the day has one");

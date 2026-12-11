@@ -15,7 +15,7 @@ import { BODY_ZONES } from "./data.js";
 import { DAYS, BLOCK_ORDER, BLOCK_LABEL, LIGHT_ROUNDS, LIGHT_SESSION_POLICY, SIDE_SWITCH_BUFFER, INTENT_WORDS, MICRO_LOOP, BREATH_REHEARSAL, BREATH_SAY, MANTRA,
          exWork, exRepsDetail, exPrescription, prescriptionSegments, repSeconds, doseLines,
          needsSetup, SETUP_SECONDS,
-         VALGUS_FLOOR, VALGUS_PROGRESSIONS, STEPS, MORNING, WARMUP_ROUNDS, stationMove } from "./data.js";
+         VALGUS_FLOOR, VALGUS_PROGRESSIONS, STEPS, MORNING, MORNING_ROUNDS, WARMUP_ROUNDS, stationMove } from "./data.js";
 import { settings, configuredExerciseRest, configuredRoundRest, configuredSectionRest, saveSession, logEvent,
          loadDayProgress, saveDayProgress, clearDayProgress, gateLocked, creditValgusWeek, addSkipRecord,
          addXp, pendingDrawCount, claimSessionXp, athleteId, noteSessionXpAwarded, patchSession, sessionKey,
@@ -770,7 +770,11 @@ async function runOneRep(ex, p, n, stopped) {
     const started = Date.now();
     if (voiceOn()) await speakAndWait(String(n));
     else beep(660, 0.08);
-    const target = Math.max(1, settings.secondsPerRep || 3) * 1000;
+    /* THE MOVE'S OWN PACE when the plan sets one (band rotation 2 s, band walk
+       1.5 s, pogo 1 s), the setting otherwise — the same repSeconds the time
+       estimate uses. The runner used to count every rep at the setting's 3 s,
+       so a pogo hop waited 3 s and a band walk took twice its planned time. */
+    const target = Math.max(0.5, repSeconds(p, settings.secondsPerRep || 3)) * 1000;
     const left = target - (Date.now() - started);
     if (left > 0) return counted(await repSleep(left, stopped));
     return counted(stopped() ? "interrupt" : "done");
@@ -2426,10 +2430,17 @@ function replayExStatus() {
    MAIN RUNNER
    ============================================================ */
 /* The morning stretch (round 16) as one circuit. Its own record, never the
-   day's training: see isCareSession and the "morning" session type. */
+   day's training: see isCareSession and the "morning" session type. It runs
+   MORNING_ROUNDS times (the app's data; 2 since Dec 2026), the round-rest
+   setting between. A Recovery-light day's care pass keeps its one pass (see
+   assembleRecoveryCircuit). */
+export function morningRounds() {
+  const n = Math.round(Number(MORNING_ROUNDS));
+  return Number.isFinite(n) && n >= 1 ? n : 1;
+}
 export function morningCircuits() {
   return (Array.isArray(MORNING) && MORNING.length)
-    ? [{ name: BLOCK_LABEL.morning || "Morning stretch", block: "morning", rounds: 1, roundBase: 1, exercises: MORNING }]
+    ? [{ name: BLOCK_LABEL.morning || "Morning stretch", block: "morning", rounds: morningRounds(), roundBase: 1, exercises: MORNING }]
     : [];
 }
 

@@ -135,7 +135,8 @@ function dayPane(vm, wide) {
 
   const chips = dv.showChips ? `
     <div style="display:flex;gap:${wide ? 10 : 8}px;margin-bottom:14px;flex-wrap:wrap;">
-      <span style="display:inline-flex;align-items:center;gap:6px;background:var(--hero-chip,rgba(255,255,255,0.18));border-radius:var(--radius-pill);padding:${chipPad};font-size:${chipFs}px;font-weight:800;"><span>${emojiPresentation("⏱")}</span> ${dv.minsLabel || (dv.mins + " min")}</span>
+      ${dv.stretchLabel ? `<span data-chip="stretch" style="display:inline-flex;align-items:center;gap:6px;background:var(--hero-chip,rgba(255,255,255,0.18));border-radius:var(--radius-pill);padding:${chipPad};font-size:${chipFs}px;font-weight:800;"><span>🧘</span> ${escapeHtml(dv.stretchLabel)}</span>` : ""}
+      <span data-chip="training" style="display:inline-flex;align-items:center;gap:6px;background:var(--hero-chip,rgba(255,255,255,0.18));border-radius:var(--radius-pill);padding:${chipPad};font-size:${chipFs}px;font-weight:800;"><span>${emojiPresentation("⏱")}</span> ${dv.minsLabel || (dv.mins + " min")}${dv.trainingWord ? " " + dv.trainingWord : ""}</span>
       <span style="display:inline-flex;align-items:center;gap:6px;background:var(--hero-chip,rgba(255,255,255,0.18));border-radius:var(--radius-pill);padding:${chipPad};font-size:${chipFs}px;font-weight:800;"><span>${emojiPresentation("⚡")}</span> ${dv.movesLabel}</span>
       ${dv.roundsLabel ? `<span style="display:inline-flex;align-items:center;gap:6px;background:var(--hero-chip,rgba(255,255,255,0.18));border-radius:var(--radius-pill);padding:${chipPad};font-size:${chipFs}px;font-weight:800;"><span>🔁</span> ${escapeHtml(dv.roundsLabel)}</span>` : ""}
       ${vm.gearLabel ? `<span style="display:inline-flex;align-items:center;gap:6px;background:var(--hero-chip,rgba(255,255,255,0.18));border-radius:var(--radius-pill);padding:${chipPad};font-size:${chipFs}px;font-weight:800;"><span>🎒</span> ${vm.gearLabel}</span>` : ""}
@@ -276,7 +277,9 @@ function dayPane(vm, wide) {
       </div>`).join("")}
       ${dv.stretchRules && dv.stretchRules.length && !dv.parts.items[0].done ? `
       <details style="font-size:13px;font-weight:700;">
-        <summary style="cursor:pointer;font-weight:900;min-height:32px;display:flex;align-items:center;">Stretch rules</summary>
+        <!-- A list item, not flex: flex hid the ▸ marker, so nothing showed
+             that the line opens. -->
+        <summary style="cursor:pointer;font-weight:900;min-height:32px;display:list-item;padding:6px 0;">Stretch rules</summary>
         <ul style="margin:6px 0 0 18px;padding:0;line-height:1.45;">${dv.stretchRules.map(r => `<li>${r}</li>`).join("")}</ul>
       </details>` : ""}
     </div>` : "";

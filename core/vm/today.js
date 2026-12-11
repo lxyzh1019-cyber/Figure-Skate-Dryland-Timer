@@ -20,9 +20,9 @@ import { settings, loadSessions, loadJourney, levelFromXp, morningPays, reportSe
    re-derive completion, rounds, minutes, XP or the streak from a session row. */
 import { dayRecords, scheduleStreak, STREAK_WORK_FRACTION, moveReviewLegend } from "../outcome.js";
 import { edmontonDayKey, edmontonWeekDates, edmontonWeekISODates, todayISODate, plural, kidButton, reportWeek } from "../util.js";
-import { assembleCircuits, estimateSessionSecs, planResume, dayPlanState, morningCircuits, circuitsForParts } from "../engine.js";
+import { assembleCircuits, estimateSessionSecs, planResume, dayPlanState, morningCircuits, morningRounds, circuitsForParts } from "../engine.js";
 import { workoutDate } from "../outcome.js";
-import { MORNING_RULES } from "../data.js";
+import { MORNING_RULES, MORNING } from "../data.js";
 
 /* Whole-plan stats for a day card.
 
@@ -60,6 +60,28 @@ export function planStats(dayKey, light = null) {
   // Distinct movements she will meet, counted once however many rounds they run.
   const moves = new Set(circuits.flatMap(c => c.exercises.map(ex => ex.name))).size;
   return { mins: Math.max(1, Math.round(estimateSessionSecs(circuits) / 60)), moves };
+}
+
+/* THE DAY'S MINUTES FROM ONE SUM (D2 A, 11 Dec 2026). The time chip, the part
+   rows and the block rows each rounded their own estimate, so Warm-up 4 + Main
+   set 18 sat under a chip saying 23. The training total is rounded once — the
+   same number as planStats — and the main set is what is left after the
+   warm-up, so it carries the break between them and the rows add up to the
+   chip exactly. */
+export function trainingSplit(circuits) {
+  const cs = circuits || [];
+  if (!cs.length) return { total: 0, warmup: 0, main: 0 };
+  const total = Math.max(1, Math.round(estimateSessionSecs(cs) / 60));
+  const warmCs = circuitsForParts(cs, ["warmup"]);
+  const warmup = warmCs.length ? Math.max(1, Math.round(estimateSessionSecs(warmCs) / 60)) : 0;
+  const hasMain = cs.some(c => c.block !== "warmup");
+  return { total, warmup, main: hasMain ? Math.max(1, total - warmup) : 0 };
+}
+
+/* The morning stretch's minutes, all its rounds (D3 A: the list twice). */
+export function stretchMins() {
+  const secs = estimateSessionSecs(morningCircuits());
+  return secs ? Math.max(1, Math.round(secs / 60)) : 0;
 }
 
 /* Real per-day status for the current week, derived from the day records:
@@ -292,16 +314,16 @@ export function partsView({ dayKey, todayIso, sessions, careRec, light, trainedT
   const blockDone = b => !!owed && !owed.has(b);
   const care = !!careRec;
   const circuits = care ? [] : assembleCircuits(dayKey, light || "green");
-  const minsOf = cs => cs.length ? Math.max(1, Math.round(estimateSessionSecs(cs) / 60)) : 0;
-  const stretchCs = morningCircuits();
+  // One sum for the training rows (trainingSplit), so they add up to the chip.
+  const split = trainingSplit(circuits);
   const items = [
-    { key: "stretch", label: "Stretch", icon: "🧘", mins: minsOf(stretchCs), done: stretchDone,
+    { key: "stretch", label: "Stretch", icon: "🧘", mins: stretchMins(), done: stretchDone,
       action: "startMorning", arg: "", closed: false,
       // Round 16 PR 2 (D3): Saturday's stretch ends with a grown-up measuring her splits.
       note: (DAYS[dayKey] || {}).splitCheck ? "Split check today — a grown-up measures" : "" },
-    { key: "warmup", label: "Warm-up", icon: "🔥", mins: minsOf(circuitsForParts(circuits, ["warmup"])),
+    { key: "warmup", label: "Warm-up", icon: "🔥", mins: split.warmup,
       done: care ? !!careRec.careComplete : blockDone("warmup"), action: "goPart", arg: "warmup", closed: false },
-    { key: "main", label: "Main set", icon: "💪", mins: minsOf(circuitsForParts(circuits, ["main"])),
+    { key: "main", label: "Main set", icon: "💪", mins: split.main,
       done: !care && blockDone("main"), action: "goPart", arg: "main", closed: care,
       closedNote: care ? "Closed today — Recovery light" : "" }
   ];
@@ -491,7 +513,12 @@ export function buildTodayVM(state) {
                doseLabel, reason: (firstShort && firstShort.reason) || "" };
     });
   };
-  const blocks = planState.blocks.map(b => {
+  /* The warm-up and main-set rows show the same minutes as the part rows and
+     the chip — one sum, see trainingSplit. */
+  const daySplit = trainingSplit(planState.circuits || []);
+  const oneCircuit = k => (planState.circuits || []).filter(c => c.block === k).length === 1;
+  const blockSplit = { warmup: oneCircuit("warmup") ? daySplit.warmup : 0, main: oneCircuit("main") ? daySplit.main : 0 };
+  let blocks = planState.blocks.map(b => {
     const circuit = planState.circuits.find(c => c.block === b.block && c.name === b.name);
     const exs = (circuit && circuit.exercises) || [];
     if (!exs.length) return null;
@@ -500,7 +527,10 @@ export function buildTodayVM(state) {
     return {
       key: b.block, icon: emojiPresentation(meta.emoji) || "•",
       // The skill block is named by the app that owns it, never by the core.
-      name: b.block === SKILL_BLOCK ? COPY.skillBlockLabel : (BLOCK_LABEL[b.block] || b.name),
+      /* "Main set", the word the part rows and the Start buttons use (the
+         session screen keeps its own "Main"). */
+      name: b.block === SKILL_BLOCK ? COPY.skillBlockLabel
+        : b.block === "main" ? "Main set" : (BLOCK_LABEL[b.block] || b.name),
       count: b.planned,
       /* Rounds said out loud, because it is the only thing that makes the
          block's share of the day's minutes add up for someone reading it. */
@@ -514,7 +544,7 @@ export function buildTodayVM(state) {
          reserved for a block actually FINISHED; how short the rest fell is the
          review's job, move by move. */
       doneLabel: showActuals ? b.performed + " of " + b.planned : "",
-      mins: b.mins,
+      mins: blockSplit[b.block] || b.mins,
       isBlockDone: showActuals && b.planned > 0 && b.done >= b.planned,
       isBlockSkipped: showActuals && b.performed === 0,
       moves: exs.map(e => ({
@@ -851,6 +881,39 @@ export function buildTodayVM(state) {
   if (dayView.isActive && !dayView.ctaSubtext && !(dayView.parts && dayView.parts.allAction)) dayView.ctaSubtext = (dayView.movesLabel || "") + " · about " + (dayView.mins || "?") + " min · that’s the whole thing — no surprises.";
   dayView.showBlocksList = !!(dayView.isActive || dayView.isDone || dayView.isPreview || dayView.isMissed) && !isSpaDay && !careRec;
   dayView.blocksHint = dayView.isDone ? "REVIEW WHAT YOU DID 👀" : dayView.isPreview ? "PEEK AT WHAT'S COMING 👀" : dayView.isMissed ? "READY WHEN YOU ARE — PEEK INSIDE 👀" : "TAP A BLOCK TO PEEK INSIDE 👀";
+  /* THE STRETCH ON THE DAY CARD (D1 A, D2 A — 11 Dec 2026). Mon–Sat starts
+     with the morning stretch, so the peek list starts with it too — its moves,
+     doses and tips, the same rows the training blocks have — and the time chip
+     says what each sitting takes: the stretch in the morning, the training
+     after practice, never one total for a sitting that does not happen. Not on
+     Sunday's recovery day (no morning stretch) and not on a Recovery-light
+     day, whose care pass already holds the stretch. */
+  const hasStretch = !isSpaDay && !careRec && Array.isArray(MORNING) && MORNING.length > 0
+    && !!(dayView.isActive || dayView.isDone || dayView.isPreview || dayView.isMissed);
+  if (hasStretch) {
+    const sMins = stretchMins();
+    const nRounds = morningRounds();
+    dayView.stretchLabel = sMins + " min stretch";
+    dayView.trainingWord = "training";
+    const selIso = edmontonWeekISODates()[selectedKey];
+    const stretchDoneThatDay = !!selIso && (sessions || []).some(s => s && s.sessionType === "morning"
+      && workoutDate([s]) === selIso && morningPays(s));
+    const open = !!state.expanded.morning;
+    const row = {
+      key: "morning", icon: "🧘", name: "Stretch",
+      count: MORNING.length,
+      countLabel: nRounds > 1 ? plural(MORNING.length, "move") + " × " + nRounds + " rounds" : plural(MORNING.length, "move"),
+      doneLabel: "", mins: sMins,
+      isBlockDone: stretchDoneThatDay, isBlockSkipped: false,
+      moves: MORNING.map(e => ({ text: e.name + " · " + e.dose, cue: e.cue, transfer: e.transfer || "" })),
+      review: [],
+      rot: open ? 180 : 0,
+      bodyStyle: open ? "padding:2px 15px 13px 56px;" : "max-height:0;overflow:hidden;padding:0 15px 0 56px;"
+    };
+    blocks = [row, ...blocks].map((b, i) => ({
+      ...b, rowBg: "var(--hero-row-bg," + (i % 2 === 0 ? "rgba(255,255,255,0.24)" : "rgba(255,255,255,0.12)") + ")"
+    }));
+  }
   dayView.showFocus = !!(dayView.isActive || dayView.isPreview) && !isSpaDay && !careRec;
   /* "Let's go" is the screen's main action: the one main-button colour, 22px
      on 64px. The secondary CTA (a finished day's "Look at the moves") is a

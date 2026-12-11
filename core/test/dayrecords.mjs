@@ -714,7 +714,7 @@ for (const c of CARE) {
   same(store.xpForSession(e1), store.XP_SHOWED_UP, "stretch: pays the show-up, 90");
   same(Number(e1.roundsPlanned) || 0, 0, "stretch: no rounds");
   same(recordFor(DAY), null, "stretch: not counted as the day's training");
-  same(e1.ledger.length, data.MORNING.length, "stretch: one row per stretch move");
+  same(e1.ledger.length, data.MORNING.length * engine.morningRounds(), "stretch: one row per stretch move per round (D3 A: two rounds)");
   let parts = tvm.partsView({ dayKey: DAY, todayIso: MON, sessions: store.loadSessions(), careRec: null, light: "green", trainedToday: false });
   ok(parts.items.map(i => i.key).join() === "stretch,warmup,main", "parts: Stretch · Warm-up · Main set");
   ok(parts.items[0].done && !parts.items[1].done && !parts.items[2].done, "parts: the stretch reads done, training still open");
@@ -749,10 +749,15 @@ for (const c of CARE) {
     for (const light of ["green", "yellow", "red"]) {
       const plan = engine.dayPlanState(k, { rows: [], light });
       const parts = tvm.partsView({ dayKey: k, todayIso: MON, sessions: [], careRec: null, light, trainedToday: false });
+      /* What the block row SHOWS (11 Dec 2026, D2 A): the Today card prices
+         its warm-up and main-set rows from one sum, trainingSplit, so they add
+         up to the time chip; the engine's per-circuit rounding stays for the
+         other screens. */
+      const split = tvm.trainingSplit(plan.circuits);
       for (const b of plan.blocks) {
         const part = parts.items.find(i => i.key === b.block);
         if (!part) continue;
-        same(b.mins, part.mins, k + " " + light + ": the " + b.block + " block says the same minutes as its part");
+        same(split[b.block], part.mins, k + " " + light + ": the " + b.block + " block says the same minutes as its part");
         checked++;
       }
     }
