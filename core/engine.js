@@ -593,6 +593,18 @@ export function countExpectedByRound(circuits) {
   return out;
 }
 
+/* THE SECONDS BETWEEN THE CLOCKS (11 Dec 2026, item 7). Each move's clock and
+   the rest after it end on the next tick, and the coach's line comes before
+   each clock: measured on the fake clock (no voice), about 1 s a move and
+   ½ s a side or set break that no clock above counts. Without them every day
+   ran 30–45 s past its card. */
+export const MOVE_STEP_SECS = 1;
+export const BREAK_STEP_SECS = 0.5;
+/* The start of a sitting that no move counts: the beat after the greeting
+   (1.5 s), the five seconds to the first block, and the breath line's 1.5 s
+   at the end — what the session has always added to its own plan (+8). */
+export const SESSION_START_SECS = 8;
+
 /* Estimated session length in seconds (rep-based ≈ secondsPerRep × reps). */
 export function estimateSessionSecs(circuits) {
   let total = 0;
@@ -614,6 +626,7 @@ export function estimateSessionSecs(circuits) {
         total += setupSecs(ex);
         // The "Get on the bar" before the first rep or the work clock.
         total += leadInSecs(ex);
+        total += MOVE_STEP_SECS;
         if (ex.byReps) {
           // Straight from the prescription: every rep of every segment, plus a
           // reset between segments. The old guess re-derived reps from the
@@ -621,10 +634,11 @@ export function estimateSessionSecs(circuits) {
           const p = exPrescription(ex);
           total += p.totalReps * repSeconds(p, settings.secondsPerRep || 3)
                  + segmentGapsSecs(ex, p)
-                 + (p.keepGoingSeconds || 0);
+                 + (p.keepGoingSeconds || 0)
+                 + Math.max(0, (p.segments || 1) - 1) * BREAK_STEP_SECS;
         } else {
-          total += exWork(ex) + (ex.eachSide ? SIDE_SWITCH_BUFFER : 0)
-                 + (ex.timedSets > 1 ? (ex.timedSets - 1) * (ex.setRest || SIDE_SWITCH_BUFFER) : 0);
+          total += exWork(ex) + (ex.eachSide ? SIDE_SWITCH_BUFFER + BREAK_STEP_SECS : 0)
+                 + (ex.timedSets > 1 ? (ex.timedSets - 1) * ((ex.setRest || SIDE_SWITCH_BUFFER) + BREAK_STEP_SECS) : 0);
         }
       });
       // Rest between moves: the gap after every move but the last of the round.
@@ -1759,6 +1773,32 @@ async function runExtraRound(ex) {
   return run(work);
 }
 
+/* WHAT A "STILL TIGHT" ROUND ADDS (11 Dec 2026, item 8). Her answers cannot
+   be known ahead, so the card names the cost of one extra round instead of
+   pretending: `perRound` is the average extra round (the same round
+   runExtraRound runs: one hold of a move done in holds), `maxRounds` is every
+   asking move × TIGHT_MAX_EXTRA, `maxSecs` the ceiling. Moves that never ask
+   (station steps, open-ended rope) add nothing. */
+export function tightExtraPlan(circuits) {
+  let total = 0, asks = 0;
+  (circuits || []).forEach(c => (c.exercises || []).forEach(ex => {
+    if (!ex || ex.station || ex.openEnded) return;
+    let one;
+    if (ex.byReps) {
+      const p = exPrescription(ex);
+      one = p.totalReps * repSeconds(p, settings.secondsPerRep || 3) + segmentGapsSecs(ex, p);
+    } else {
+      const sets = Number(ex.timedSets) > 1;
+      one = sets ? Math.floor(exWork(ex) / ex.timedSets)
+        : exWork(ex) + (ex.eachSide ? SIDE_SWITCH_BUFFER : 0);
+    }
+    total += one + MOVE_STEP_SECS;
+    asks++;
+  }));
+  return { asks, maxRounds: asks * TIGHT_MAX_EXTRA, maxSecs: Math.round(total * TIGHT_MAX_EXTRA),
+           perRound: asks ? Math.round(total / asks) : 0 };
+}
+
 async function tightLoop(ex) {
   const area = tightAreaOf(ex);
   const rec = sess.tight[ex.name] || { zone: area ? area.n : null, asked: 0, tight: 0, extra: 0, stillTight: false, sore: false };
@@ -2564,7 +2604,7 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
   if (!sess.circuits.length) { sess.running = false; return; }
   // A provisional value only: the day's own figure replaces it below, once the
   // light and the round cap are resolved. The clock on screen reads this.
-  sess.plannedSecs = estimateSessionSecs(sess.circuits) + 8;
+  sess.plannedSecs = estimateSessionSecs(sess.circuits) + SESSION_START_SECS;
   /* THE ASK IS THE DAY'S, NOT THIS SITTING'S.
 
      A resume used to be priced against its own remainder, so the smaller the
@@ -2608,7 +2648,7 @@ export async function startSession({ dayKey, light = "green", mode = null, sugge
      there it stays the runner's own view. */
   sess.listCircuits = isCareSession() ? sess.circuits : dayCircuits;
   sess.priorRows = isCareSession() ? [] : (plan.logRows || []);
-  sess.plannedSecs = Math.max(sess.dayPlannedSecs, estimateSessionSecs(sess.circuits)) + 8;
+  sess.plannedSecs = Math.max(sess.dayPlannedSecs, estimateSessionSecs(sess.circuits)) + SESSION_START_SECS;
   sess.roundsPlanned = (sess.spa || sess.recovery || sess.morning) ? 0 : mainOwed;
   /* WHAT THE DAY ASKED FOR, and how much of it was already done.
 

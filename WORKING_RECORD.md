@@ -496,3 +496,4 @@ Rows RV-21 to RV-27 in the swim record (Swimming-Dryland-Timer WORKING_RECORD.md
 
 ## Round 2026-12-11 — Stretch on the day card, the day's time (owner's D1 A, D2 A, D3 A, D4 A, shared core)
 Rows ST-1 to ST-7 in the swim record (Swimming-Dryland-Timer WORKING_RECORD.md, same round). Branch `claude/stretch-pane-time` from main c01882d; `core/` identical to swim; `MORNING_ROUNDS` 2 in this app's `js/data.js`; sw.js v39 → v40. Skate numbers: training 21–24 min, stretch 26 min; every day and the stretch within 60 s of the estimate (max 44 s; Sunday 38 min, 33 s).
+- 11 Dec, later: items 2, 4, 7, 8 finished in the same PR (rows ST-8 to ST-11 in the swim record).

@@ -20,7 +20,7 @@ import { settings, loadSessions, loadJourney, levelFromXp, morningPays, reportSe
    re-derive completion, rounds, minutes, XP or the streak from a session row. */
 import { dayRecords, scheduleStreak, STREAK_WORK_FRACTION, moveReviewLegend } from "../outcome.js";
 import { edmontonDayKey, edmontonWeekDates, edmontonWeekISODates, todayISODate, plural, kidButton, reportWeek } from "../util.js";
-import { assembleCircuits, estimateSessionSecs, planResume, dayPlanState, morningCircuits, morningRounds, circuitsForParts } from "../engine.js";
+import { assembleCircuits, estimateSessionSecs, planResume, dayPlanState, morningCircuits, morningRounds, circuitsForParts, SESSION_START_SECS, tightExtraPlan } from "../engine.js";
 import { workoutDate } from "../outcome.js";
 import { MORNING_RULES, MORNING } from "../data.js";
 
@@ -59,7 +59,7 @@ export function planStats(dayKey, light = null) {
   if (!circuits.length) return { mins: 0, moves: 0 };
   // Distinct movements she will meet, counted once however many rounds they run.
   const moves = new Set(circuits.flatMap(c => c.exercises.map(ex => ex.name))).size;
-  return { mins: Math.max(1, Math.round(estimateSessionSecs(circuits) / 60)), moves };
+  return { mins: sittingMins(circuits), moves };
 }
 
 /* THE DAY'S MINUTES FROM ONE SUM (D2 A, 11 Dec 2026). The time chip, the part
@@ -68,20 +68,26 @@ export function planStats(dayKey, light = null) {
    same number as planStats — and the main set is what is left after the
    warm-up, so it carries the break between them and the rows add up to the
    chip exactly. */
+/* A sitting's minutes: its moves plus the start every sitting has (item 7,
+   11 Dec 2026) — the same plan the session screen times itself against. */
+export function sittingMins(circuits) {
+  const cs = circuits || [];
+  return cs.length ? Math.max(1, Math.round((estimateSessionSecs(cs) + SESSION_START_SECS) / 60)) : 0;
+}
+
 export function trainingSplit(circuits) {
   const cs = circuits || [];
   if (!cs.length) return { total: 0, warmup: 0, main: 0 };
-  const total = Math.max(1, Math.round(estimateSessionSecs(cs) / 60));
+  const total = sittingMins(cs);
   const warmCs = circuitsForParts(cs, ["warmup"]);
-  const warmup = warmCs.length ? Math.max(1, Math.round(estimateSessionSecs(warmCs) / 60)) : 0;
+  const warmup = warmCs.length ? sittingMins(warmCs) : 0;
   const hasMain = cs.some(c => c.block !== "warmup");
   return { total, warmup, main: hasMain ? Math.max(1, total - warmup) : 0 };
 }
 
 /* The morning stretch's minutes, all its rounds (D3 A: the list twice). */
 export function stretchMins() {
-  const secs = estimateSessionSecs(morningCircuits());
-  return secs ? Math.max(1, Math.round(secs / 60)) : 0;
+  return sittingMins(morningCircuits());
 }
 
 /* Real per-day status for the current week, derived from the day records:
@@ -894,6 +900,10 @@ export function buildTodayVM(state) {
     const sMins = stretchMins();
     const nRounds = morningRounds();
     dayView.stretchLabel = sMins + " min stretch";
+    /* Saturday's split check, named ahead of the day too (item 4), on the card
+       itself so the phone's folded list does not hide it. On the day the
+       Stretch part row says it. */
+    dayView.splitAheadNote = selDayFull.splitCheck && !dayView.parts ? "Split check after the stretch — a grown-up measures" : "";
     dayView.trainingWord = "training";
     const selIso = edmontonWeekISODates()[selectedKey];
     const stretchDoneThatDay = !!selIso && (sessions || []).some(s => s && s.sessionType === "morning"
@@ -904,6 +914,7 @@ export function buildTodayVM(state) {
       count: MORNING.length,
       countLabel: nRounds > 1 ? plural(MORNING.length, "move") + " × " + nRounds + " rounds" : plural(MORNING.length, "move"),
       doneLabel: "", mins: sMins,
+
       isBlockDone: stretchDoneThatDay, isBlockSkipped: false,
       moves: MORNING.map(e => ({ text: e.name + " · " + e.dose, cue: e.cue, transfer: e.transfer || "" })),
       review: [],
@@ -913,6 +924,14 @@ export function buildTodayVM(state) {
     blocks = [row, ...blocks].map((b, i) => ({
       ...b, rowBg: "var(--hero-row-bg," + (i % 2 === 0 ? "rgba(255,255,255,0.24)" : "rgba(255,255,255,0.12)") + ")"
     }));
+  }
+  /* SUNDAY'S "STILL TIGHT" ROUNDS (item 8): her answers cannot be known
+     ahead, so the card says what one extra round costs, beside the plan's
+     minutes, before the day is done. */
+  if (isSpaDay && !careRec && (dayView.isRest || dayView.isActive)) {
+    const t = tightExtraPlan(assembleCircuits(selectedKey, "recovery"));
+    if (t.asks) dayView.tightNote = "Each “still tight” round adds about " + Math.max(1, Math.round(t.perRound / 60))
+      + " min (up to " + plural(t.maxRounds, "round") + ").";
   }
   dayView.showFocus = !!(dayView.isActive || dayView.isPreview) && !isSpaDay && !careRec;
   /* "Let's go" is the screen's main action: the one main-button colour, 22px

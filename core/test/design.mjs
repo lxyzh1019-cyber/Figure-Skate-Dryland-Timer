@@ -615,10 +615,15 @@ for (const [name, html] of [["wide", wideHtml], ["narrow", tscreen.todayNarrow({
     const n = vm.blocks.length;
     const rows = tags(html).filter(t => t.tag === "button" && t.action === "toggleBlock");
     const fold = tags(html).filter(t => t.tag === "button" && t.action === "toggleBlocks");
-    const open = layout !== "narrow" || !!extra.blocksOpen;
+    /* Today's part rows ARE the peek list (item 2, 11 Dec 2026): always drawn,
+       no fold, one row per part. */
+    const merged = !!vm.dayView.parts;
+    const open = merged || layout !== "narrow" || !!extra.blocksOpen;
     ok(n > 1 && rows.length === (open ? n : 0) && rows.every(t => pxOf(t.style, "min-height") >= KID_TAP_MIN),
        label + ": " + (open ? "all " + n + " block rows, each 56px" : "no block rows while folded"));
-    if (layout === "narrow") {
+    if (layout === "narrow" && merged) {
+      ok(fold.length === 0, label + ": today's part rows are always drawn, no fold button");
+    } else if (layout === "narrow") {
       ok(fold.length === 1 && pxOf(fold[0].style, "min-height") >= KID_TAP_MIN && /background:var\(--hero-chip,/.test(fold[0].style),
          label + ": one 56px fold button on the hero-chip");
       ok(open ? /<span>Hide the blocks<\/span><span aria-hidden="true"[^>]*>▴<\/span>/.test(html)

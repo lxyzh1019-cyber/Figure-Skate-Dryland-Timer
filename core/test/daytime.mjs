@@ -33,14 +33,18 @@ const answerAll = (onReps) => ({
   }
 });
 
-const TOLERANCE = 60;
+/* 20 s since item 7 (11 Dec 2026): the estimate counts about 1 s a move and
+   ½ s a side or set break between the clocks, and the card adds the 8 s every
+   sitting starts with (SESSION_START_SECS). It was 60 s. */
+const TOLERANCE = 20;
+const START = engine.SESSION_START_SECS;
 const training = Object.keys(data.DAYS).filter(k => !data.DAYS[k].spa);
 
 /* ---- 1. estimate vs run ---- */
 for (const d of Object.keys(data.DAYS)) {
   const light = data.DAYS[d].spa ? "recovery" : "green";
   useDefaults();
-  const est = engine.estimateSessionSecs(engine.assembleCircuits(d, light));
+  const est = engine.estimateSessionSecs(engine.assembleCircuits(d, light)) + START;
   let secs = 0;
   await runSession({ dayKey: d, light, gateUnlocked: true, seed: useDefaults },
     { onTick: (ms, s) => { secs = ms / 1000; answerAll().onTick(ms, s); } });
@@ -49,7 +53,7 @@ for (const d of Object.keys(data.DAYS)) {
 }
 {
   useDefaults();
-  const est = engine.estimateSessionSecs(engine.morningCircuits());
+  const est = engine.estimateSessionSecs(engine.morningCircuits()) + START;
   let secs = 0;
   await runSession({ dayKey: training[0], mode: "morning", seed: useDefaults },
     { onTick: (ms, s) => { secs = ms / 1000; answerAll().onTick(ms, s); } });
@@ -102,10 +106,15 @@ for (const d of training) {
   const warm = vm.blocks.find(b => b.key === "warmup");
   same(main && main.name, "Main set", d + ": the main block reads Main set");
   same((warm ? warm.mins : 0) + (main ? main.mins : 0), dv.mins, d + ": the block rows add up to the training chip");
-  const html = tscreen.todayWide ? tscreen.todayWide(vm) : "";
-  if (html) {
-    ok(/data-chip="stretch"/.test(html) && html.includes(dv.stretchLabel), d + ": the stretch chip is drawn");
-    ok(html.includes(dv.mins + " min training"), d + ": the training chip is drawn with its word");
+  const html = tscreen.todayWide(vm);
+  ok(/data-chip="stretch"/.test(html) && html.includes(dv.stretchLabel), d + ": the stretch chip is drawn");
+  ok(html.includes(dv.mins + " min training"), d + ": the training chip is drawn with its word");
+  ok(/data-action="toggleBlock" data-arg="morning"/.test(html), d + ": the stretch row opens");
+  /* Item 4: Saturday names its split check before the day, in the stretch row
+     (on the day the Stretch part row says it). */
+  if (data.DAYS[d].splitCheck && !dv.parts) {
+    ok(/Split check/.test(dv.splitAheadNote || "") && /data-split-check-line="1"/.test(html)
+       && /data-split-check-line="1"/.test(tscreen.todayNarrow(vm)), d + ": the split check is named ahead, on iPad and phone");
   }
 }
 {
@@ -119,11 +128,27 @@ for (const d of training) {
     const html = tscreen.todayWide(vm);
     ok(/<summary[^>]*display:list-item[^>]*>Stretch rules<\/summary>/.test(html),
       "\"Stretch rules\" is a list item, so its open marker shows");
+    /* Item 2: today's part rows ARE the peek list — each opens to its moves,
+       Start beside it, and no second list of the same blocks. */
+    for (const [part, block] of [["stretch", "morning"], ["warmup", "warmup"], ["main", "main"]]) {
+      const row = (html.split('data-part="' + part + '"')[1] || "").split('data-part="')[0];
+      ok(row.includes('data-action="toggleBlock" data-arg="' + block + '"'), "today: the " + part + " row opens its moves");
+    }
+    same((html.match(/data-action="toggleBlock"/g) || []).length, 3, "today: three rows open, not six");
+    const opened = tscreen.todayWide(tvm.buildTodayVM({ selectedDay: undefined, expanded: { morning: true }, isWide: true }));
+    ok(data.MORNING.every(m => opened.includes(m.name)), "today: the opened Stretch row lists every stretch move");
+    ok(!/See the \d+ blocks/.test(tscreen.todayNarrow(vm)), "phone: today has no block fold (the part rows are always there)");
   }
 }
 for (const d of Object.keys(data.DAYS).filter(k => data.DAYS[k].spa)) {
   const vm = tvm.buildTodayVM({ selectedDay: d, expanded: {}, isWide: true });
   ok(!vm.blocks.some(b => b.key === "morning") && !vm.dayView.stretchLabel, d + ": no stretch on the recovery day");
+  /* Item 8: what a "still tight" round costs, named before the day. */
+  const t = engine.tightExtraPlan(engine.assembleCircuits(d, "recovery"));
+  ok(t.asks > 0 && t.maxRounds === t.asks * engine.TIGHT_MAX_EXTRA, d + ": every asking move can add " + engine.TIGHT_MAX_EXTRA + " rounds");
+  same(vm.dayView.tightNote, "Each “still tight” round adds about " + Math.max(1, Math.round(t.perRound / 60)) + " min (up to " + t.maxRounds + " rounds).",
+    d + ": the card names what a still-tight round adds");
+  ok(tscreen.todayWide(vm).includes('data-tight-note="1"'), d + ": and draws it");
 }
 
 console.log("✓ day time and stretch pane passed (" + passed + " assertions)");
