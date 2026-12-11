@@ -135,7 +135,8 @@ function dayPane(vm, wide) {
 
   const chips = dv.showChips ? `
     <div style="display:flex;gap:${wide ? 10 : 8}px;margin-bottom:14px;flex-wrap:wrap;">
-      <span style="display:inline-flex;align-items:center;gap:6px;background:var(--hero-chip,rgba(255,255,255,0.18));border-radius:var(--radius-pill);padding:${chipPad};font-size:${chipFs}px;font-weight:800;"><span>${emojiPresentation("⏱")}</span> ${dv.minsLabel || (dv.mins + " min")}</span>
+      ${dv.stretchLabel ? `<span data-chip="stretch" style="display:inline-flex;align-items:center;gap:6px;background:var(--hero-chip,rgba(255,255,255,0.18));border-radius:var(--radius-pill);padding:${chipPad};font-size:${chipFs}px;font-weight:800;"><span>🧘</span> ${escapeHtml(dv.stretchLabel)}</span>` : ""}
+      <span data-chip="training" style="display:inline-flex;align-items:center;gap:6px;background:var(--hero-chip,rgba(255,255,255,0.18));border-radius:var(--radius-pill);padding:${chipPad};font-size:${chipFs}px;font-weight:800;"><span>${emojiPresentation("⏱")}</span> ${dv.minsLabel || (dv.mins + " min")}${dv.trainingWord ? " " + dv.trainingWord : ""}</span>
       <span style="display:inline-flex;align-items:center;gap:6px;background:var(--hero-chip,rgba(255,255,255,0.18));border-radius:var(--radius-pill);padding:${chipPad};font-size:${chipFs}px;font-weight:800;"><span>${emojiPresentation("⚡")}</span> ${dv.movesLabel}</span>
       ${dv.roundsLabel ? `<span style="display:inline-flex;align-items:center;gap:6px;background:var(--hero-chip,rgba(255,255,255,0.18));border-radius:var(--radius-pill);padding:${chipPad};font-size:${chipFs}px;font-weight:800;"><span>🔁</span> ${escapeHtml(dv.roundsLabel)}</span>` : ""}
       ${vm.gearLabel ? `<span style="display:inline-flex;align-items:center;gap:6px;background:var(--hero-chip,rgba(255,255,255,0.18));border-radius:var(--radius-pill);padding:${chipPad};font-size:${chipFs}px;font-weight:800;"><span>🎒</span> ${vm.gearLabel}</span>` : ""}
@@ -189,6 +190,7 @@ function dayPane(vm, wide) {
           <span style="font-size:14px;font-weight:700;">${r.text}</span>
         </div>`).join("")}
       <div style="font-size:${wide ? 14 : 13}px;font-weight:700;">No XP needed — recovery is part of the plan.</div>
+      ${dv.tightNote ? `<div data-tight-note="1" style="font-size:13px;font-weight:800;">⏱ ${escapeHtml(dv.tightNote)}</div>` : ""}
     </div>` : "";
 
   /* PHONE: the blocks fold behind one row, so "Let's go" is on the first
@@ -196,25 +198,15 @@ function dayPane(vm, wide) {
      every block tap repaints the screen, and a native <details> would snap
      shut each time. iPad keeps the list open, with no fold. */
   const blocksOpen = wide || !!vm.blocksOpen;
-  const blocksFold = dv.showBlocksList && !wide ? `
+  const blocksFold = dv.showBlocksList && !wide && !(dv.parts && dv.showBlocksList) ? `
     <button type="button" data-action="toggleBlocks" aria-expanded="${blocksOpen ? "true" : "false"}" style="width:100%;min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 16px;margin-bottom:${blocksOpen ? 10 : 16}px;background:var(--hero-chip,rgba(255,255,255,0.24));border:none;border-radius:var(--radius-md);cursor:pointer;color:var(--hero-text,#fff);font-family:inherit;font-weight:900;font-size:16px;text-align:left;">
       <span>${blocksOpen ? "Hide the blocks" : "See the " + plural(vm.blocks.length, "block")}</span><span aria-hidden="true" style="font-size:18px;">${blocksOpen ? "▴" : "▾"}</span>
     </button>` : "";
 
-  const blocksList = dv.showBlocksList && blocksOpen ? `
-    <div style="margin-bottom:9px;"><span style="display:inline-block;background:var(--hero-chip,transparent);border-radius:var(--radius-pill);padding:4px 12px;font-size:13px;font-weight:900;letter-spacing:var(--ls-loud);">${dv.blocksHint}</span></div>
-    <div style="display:flex;flex-direction:column;gap:9px;margin-bottom:${wide ? 18 : 16}px;">
-      ${vm.blocks.map(b => `
-        <div style="background:${b.rowBg};color:var(--hero-row-text,var(--hero-text,#fff));border-radius:var(--radius-md);overflow:hidden;transition:background 0.15s ease;">
-          <button type="button" data-action="toggleBlock" data-arg="${b.key}" style="width:100%;min-height:56px;display:flex;align-items:center;gap:${wide ? 11 : 10}px;padding:${wide ? "13px 15px" : "12px 14px"};background:none;border:none;cursor:pointer;color:var(--hero-row-text,var(--hero-text,#fff));transition:transform 0.1s ease;">
-            <span style="width:${wide ? 34 : 32}px;height:${wide ? 34 : 32}px;border-radius:50%;background:rgba(255,255,255,0.94);display:flex;align-items:center;justify-content:center;font-size:${wide ? 18 : 17}px;flex-shrink:0;box-shadow:var(--shadow-soft);">${b.icon}</span>
-            <span style="font-weight:900;font-size:${wide ? 15 : 14}px;flex:1;text-align:left;display:flex;align-items:center;gap:6px;">${b.name}${b.isBlockDone ? `<span style="font-size:13px;">✓</span>` : b.isBlockSkipped ? `<span style="font-size:13px;font-weight:800;">skipped</span>` : ""}</span>
-            <!-- Under "REVIEW WHAT YOU DID", what she DID leads; what the block
-                 asked for follows it. The panel used to show only the ask. -->
-            <span style="font-size:13px;font-weight:800;opacity:0.85;text-align:right;">${b.doneLabel ? escapeHtml(b.doneLabel) + " · " : ""}${b.countLabel} · ${b.mins} min</span>
-            <span style="font-size:13px;transition:transform 0.2s;transform:rotate(${b.rot}deg);">▾</span>
-          </button>
-          <div style="${b.bodyStyle}">
+  /* What a block holds when it is opened: the per-move review on a day with a
+     record, the moves with their doses and tips otherwise. Shared by the peek
+     list and today's part rows (item 2). */
+  const blockBody = b => `
             ${(b.review || []).length ? `
               <!-- THE PER-MOVE REVIEW: what counted and why, one line each,
                    with the rule stated once at the top. Factual, never
@@ -242,7 +234,28 @@ function dayPane(vm, wide) {
                 </div>
                 ${m.cue ? `<div style="font-family:var(--font-hand);font-size:14px;font-style:italic;margin:2px 0 0 18px;">"${m.cue}"</div>` : ""}
                 ${m.transfer ? `<div style="font-size:13px;font-weight:800;margin:2px 0 0 18px;">${COPY.transferMove} ${m.transfer}</div>` : ""}
-              </div>`).join("")}
+              </div>`).join("")}`;
+
+  /* TODAY'S PARTS ARE THE PEEK LIST (item 2, 11 Dec 2026). The parts and the
+     blocks were two lists of the same three things, one under the other. On
+     today's card each part row now opens to its moves, so the separate peek
+     list is not drawn; other days keep the peek list (they have no Start). */
+  const mergedParts = !!dv.parts && dv.showBlocksList;
+  const blocksList = dv.showBlocksList && blocksOpen && !mergedParts ? `
+    <div style="margin-bottom:9px;"><span style="display:inline-block;background:var(--hero-chip,transparent);border-radius:var(--radius-pill);padding:4px 12px;font-size:13px;font-weight:900;letter-spacing:var(--ls-loud);">${dv.blocksHint}</span></div>
+    <div style="display:flex;flex-direction:column;gap:9px;margin-bottom:${wide ? 18 : 16}px;">
+      ${vm.blocks.map(b => `
+        <div style="background:${b.rowBg};color:var(--hero-row-text,var(--hero-text,#fff));border-radius:var(--radius-md);overflow:hidden;transition:background 0.15s ease;">
+          <button type="button" data-action="toggleBlock" data-arg="${b.key}" style="width:100%;min-height:56px;display:flex;align-items:center;gap:${wide ? 11 : 10}px;padding:${wide ? "13px 15px" : "12px 14px"};background:none;border:none;cursor:pointer;color:var(--hero-row-text,var(--hero-text,#fff));transition:transform 0.1s ease;">
+            <span style="width:${wide ? 34 : 32}px;height:${wide ? 34 : 32}px;border-radius:50%;background:rgba(255,255,255,0.94);display:flex;align-items:center;justify-content:center;font-size:${wide ? 18 : 17}px;flex-shrink:0;box-shadow:var(--shadow-soft);">${b.icon}</span>
+            <span style="font-weight:900;font-size:${wide ? 15 : 14}px;flex:1;text-align:left;display:flex;align-items:center;gap:6px;">${b.name}${b.isBlockDone ? `<span style="font-size:13px;">✓</span>` : b.isBlockSkipped ? `<span style="font-size:13px;font-weight:800;">skipped</span>` : ""}</span>
+            <!-- Under "REVIEW WHAT YOU DID", what she DID leads; what the block
+                 asked for follows it. The panel used to show only the ask. -->
+            <span style="font-size:13px;font-weight:800;opacity:0.85;text-align:right;">${b.doneLabel ? escapeHtml(b.doneLabel) + " · " : ""}${b.countLabel} · ${b.mins} min</span>
+            <span style="font-size:13px;transition:transform 0.2s;transform:rotate(${b.rot}deg);">▾</span>
+          </button>
+          <div style="${b.bodyStyle}">
+            ${blockBody(b)}
           </div>
         </div>`).join("")}
     </div>` : "";
@@ -260,23 +273,39 @@ function dayPane(vm, wide) {
 
   /* Stretch · Warm-up · Main set (round 16, R4): a tick when done, a small
      Start for each, and the big button below runs them all together. */
+  const PART_BLOCK = { stretch: "morning", warmup: "warmup", main: "main" };
+  const partBlock = k => (vm.blocks || []).find(b => b.key === PART_BLOCK[k]) || null;
   const parts = dv.parts ? `
     <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;" data-today-parts="1">
-      ${dv.parts.items.map(p => `
-      <div style="display:flex;align-items:center;gap:10px;background:var(--hero-chip,rgba(255,255,255,0.18));border-radius:var(--radius-md);padding:8px 12px;min-height:48px;" data-part="${p.key}">
-        <span aria-hidden="true" style="font-size:20px;flex-shrink:0;">${p.icon}</span>
-        <span style="flex:1;min-width:0;">
-          <span style="display:block;font-weight:900;font-size:${wide ? 16 : 15}px;">${p.label}</span>
-          <span style="display:block;font-size:13px;font-weight:700;">${p.closed ? p.closedNote : p.mins ? "about " + p.mins + " min" : ""}</span>
-          ${p.note ? `<span style="display:block;font-size:13px;font-weight:900;" data-split-check-line="1">📏 ${escapeHtml(p.note)}</span>` : ""}
-        </span>
-        ${p.done ? `<span style="font-size:14px;font-weight:900;white-space:nowrap;" aria-label="${p.label} done">✓ Done</span>`
-          : p.closed || !p.action ? ""
-          : `<button type="button" data-action="${p.action}" data-arg="${p.arg}" style="${kidButton("neutral")}padding:0 16px;flex-shrink:0;">Start</button>`}
-      </div>`).join("")}
+      ${mergedParts ? `<div style="margin-bottom:1px;"><span style="display:inline-block;background:var(--hero-chip,transparent);border-radius:var(--radius-pill);padding:4px 12px;font-size:13px;font-weight:900;letter-spacing:var(--ls-loud);">${dv.blocksHint}</span></div>` : ""}
+      ${dv.parts.items.map(p => {
+        const b = mergedParts ? partBlock(p.key) : null;
+        const open = !!b && b.rot === 180;
+        const sub = p.closed ? p.closedNote
+          : [b ? (b.doneLabel ? b.doneLabel + " · " : "") + b.countLabel : "", p.mins ? "about " + p.mins + " min" : ""].filter(Boolean).join(" · ");
+        const head = `
+          <span aria-hidden="true" style="font-size:20px;flex-shrink:0;">${p.icon}</span>
+          <span style="flex:1;min-width:0;">
+            <span style="display:block;font-weight:900;font-size:${wide ? 16 : 15}px;">${p.label}</span>
+            <span style="display:block;font-size:13px;font-weight:700;">${sub}</span>
+            ${p.note ? `<span style="display:block;font-size:13px;font-weight:900;" data-split-check-line="1">📏 ${escapeHtml(p.note)}</span>` : ""}
+          </span>`;
+        return `
+      <div style="background:var(--hero-chip,rgba(255,255,255,0.18));border-radius:var(--radius-md);overflow:hidden;" data-part="${p.key}">
+        <div style="display:flex;align-items:center;gap:10px;padding:4px 12px;min-height:56px;">
+          ${b ? `<button type="button" data-action="toggleBlock" data-arg="${b.key}" aria-expanded="${open ? "true" : "false"}" style="flex:1;min-width:0;min-height:56px;display:flex;align-items:center;gap:10px;background:none;border:none;padding:0;cursor:pointer;color:inherit;font-family:inherit;text-align:left;">${head}<span aria-hidden="true" style="font-size:13px;transition:transform 0.2s;transform:rotate(${b.rot}deg);">▾</span></button>`
+              : `<span style="flex:1;min-width:0;display:flex;align-items:center;gap:10px;">${head}</span>`}
+          ${p.done ? `<span style="font-size:14px;font-weight:900;white-space:nowrap;" aria-label="${p.label} done">✓ Done</span>`
+            : p.closed || !p.action ? ""
+            : `<button type="button" data-action="${p.action}" data-arg="${p.arg}" style="${kidButton("neutral")}padding:0 16px;flex-shrink:0;">Start</button>`}
+        </div>
+        ${b ? `<div style="${b.bodyStyle}">${blockBody(b)}</div>` : ""}
+      </div>`; }).join("")}
       ${dv.stretchRules && dv.stretchRules.length && !dv.parts.items[0].done ? `
       <details style="font-size:13px;font-weight:700;">
-        <summary style="cursor:pointer;font-weight:900;min-height:32px;display:flex;align-items:center;">Stretch rules</summary>
+        <!-- A list item, not flex: flex hid the ▸ marker, so nothing showed
+             that the line opens. -->
+        <summary style="cursor:pointer;font-weight:900;min-height:32px;display:list-item;padding:6px 0;">Stretch rules</summary>
         <ul style="margin:6px 0 0 18px;padding:0;line-height:1.45;">${dv.stretchRules.map(r => `<li>${r}</li>`).join("")}</ul>
       </details>` : ""}
     </div>` : "";
@@ -292,7 +321,7 @@ function dayPane(vm, wide) {
   const footer = `
   <div style="padding:${wide ? "0 26px 24px" : "14px 20px 20px"};position:relative;z-index:2;">
     ${reportSend}
-    ${parts}
+    ${mergedParts ? "" : parts}
     ${dv.showCta ? `
       <button type="button" data-action="${dv.ctaAction}" data-arg="${vm.selectedKey}" style="${dv.ctaButtonStyle}width:100%;">
         <span style="font-size:22px;">${dv.ctaIcon}</span> ${dv.ctaLabel}
@@ -328,12 +357,14 @@ function dayPane(vm, wide) {
     ${dv.showBackToToday ? `<button type="button" data-action="selectDay" data-arg="${vm.todayKey}" style="background:var(--hero-chip,none);border:none;border-radius:var(--radius-pill);color:var(--hero-text,rgba(255,255,255,0.85));font-size:13px;font-weight:800;text-decoration:underline;cursor:pointer;padding:4px 10px;margin:0 0 12px;text-align:left;">← Back to today</button>` : ""}
     ${chips}
     ${focus}
+    ${dv.splitAheadNote ? `<div data-split-check-line="1" style="background:var(--hero-chip,rgba(255,255,255,0.16));border-radius:var(--radius-md);padding:${wide ? "11px 15px" : "10px 14px"};margin-bottom:${wide ? 16 : 14}px;font-weight:900;font-size:13px;">📏 ${escapeHtml(dv.splitAheadNote)}</div>` : ""}
     ${done}
     ${paceFlag}
     ${missed}
     ${rest}
     ${blocksFold}
     ${blocksList}
+    ${mergedParts ? parts : ""}
     ${future}
   </div>
   ${echo || `<div style="flex:1;min-height:8px;"></div>`}

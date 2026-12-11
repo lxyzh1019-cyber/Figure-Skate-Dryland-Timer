@@ -504,7 +504,11 @@ export const TOP7_OF = Object.fromEntries([
   ...[PULL, CALF, NORDIC, JUMPS].map(o => [o.name, "Power"]),
   ...[PHYSIO_R1_O, PHYSIO_R2_O, PHYSIO_R3_O].map(o => [o.name, "Physio"])]);
 
-/* ---- the morning stretch (Mon–Sat, about 13 min) ---- */
+/* ---- the morning stretch (Mon–Sat): the whole list twice, about 26 min ---- */
+/* Two rounds (owner, 8 Dec 2026; D3 A, 11 Dec 2026): the list once, then once
+   more, with the round-rest setting between. The Today card's stretch minutes
+   are estimated from this, so they follow any change here. */
+export const MORNING_ROUNDS = 2;
 const M = (o) => X({ block: "morning", driver: "time", ...o });
 export const MORNING = [
   M({ name: "Warm Up: March or Jumping Jacks", parentWatch: "Stopping before 60 s", fix: "Keep moving the full 60 s", transfer: "A warm body stretches further, safely", work: 60, dose: "60 s", cue: "Get warm before stretching." }),

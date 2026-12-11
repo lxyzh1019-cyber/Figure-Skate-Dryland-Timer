@@ -659,7 +659,10 @@ const stopInRoundTwo = (reason) => ({
         // two-sided, where "All of them" rightly stops at the side reached).
         if (!tapped && sess.phase === "reps" && sess.byRepsResolver
             && (Number(sess.totalSegments) || 1) <= 1
-            && sess.repsCounted >= 1 && sess.repsCounted < sess.repsTarget) {
+            && sess.repsCounted >= 1 && sess.repsCounted < sess.repsTarget
+            /* Past the tap-through floor: a move's own pace (Dec 2026: band
+               walk 1.5 s a step) can count rep 1 before 3 s have run. */
+            && (Number(sess.exMs) || 0) >= engine.MIN_EXERCISE_SECS * 1000) {
           tapped = { name: sess.currentEx.name, coach: sess.repsCounted, target: sess.repsTarget,
                      rowsBefore: sess.ledger.filter(l => l.name === sess.currentEx.name).length };
           spokenBefore = spoken.length;
@@ -725,7 +728,10 @@ const stopInRoundTwo = (reason) => ({
       onTick: (ms, sess) => {
         if (sess.phase === "formcheck") { engine.pickClean(); return; }
         if (!tapped && sess.phase === "reps" && sess.byRepsResolver
-            && sess.repsCounted >= 1 && sess.repsCounted < sess.repsTarget) {
+            && sess.repsCounted >= 1 && sess.repsCounted < sess.repsTarget
+            /* Past the tap-through floor: a move's own pace (Dec 2026: band
+               walk 1.5 s a step) can count rep 1 before 3 s have run. */
+            && (Number(sess.exMs) || 0) >= engine.MIN_EXERCISE_SECS * 1000) {
           tapped = { name: sess.currentEx.name, coach: sess.repsCounted }; engine.advance(); return;
         }
         if (tapped && sess.phase === "repcheck") {

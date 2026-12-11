@@ -283,8 +283,10 @@ const SPORT_STRETCH = "Camel Pose (kneeling backbend)";
       });
     });
     const est = engine.estimateSessionSecs(cs) / 60;
-    ok(Math.abs(est - (PLAN_MINS[day] - 1.5)) <= 2,
-       day + ": the estimate " + est.toFixed(1) + " min is within 2 of the plan's " + PLAN_MINS[day] + " − 1.5");
+    /* − 0.75 (was − 1.5) since 11 Dec 2026 (item 7): the estimate now counts
+       about 1 s a move and ½ s a side or set break between the clocks. */
+    ok(Math.abs(est - (PLAN_MINS[day] - 0.75)) <= 2,
+       day + ": the estimate " + est.toFixed(1) + " min is within 2 of the plan's " + PLAN_MINS[day] + " − 0.75");
   });
   const sun = engine.assembleCircuits("sunday", "recovery");
   ok(sun.length === 1 && sun[0].block === "recovery", "Sunday runs recovery only");
@@ -381,6 +383,7 @@ const SPORT_STRETCH = "Camel Pose (kneeling backbend)";
   ok(dropStep > 0 && data.stationMove(data.STEPS, "landings", dropStep, {}).searchableName === "Drop Jump",
      "Rev 9: the Drop Jump station step carries its search name");
   // Per day: session length, station keys and doses are the same as before the rename (frozen on main).
+  // The seconds were re-frozen on 11 Dec 2026 (item 7: the estimate counts the steps between clocks); the keys and doses are unchanged.
   localStorage.clear(); store.migrate();
   const fs = await import("node:fs");
   const before = JSON.parse(fs.readFileSync(new URL("./rev9-day-baseline.json", import.meta.url), "utf8"));
