@@ -500,7 +500,13 @@ const PHYSIO_R3_O = ({ name: "Lateral Band Walk (Band Toe Walk Sideways)", searc
   cue: "Band just above the ankles; toes forward; one hand on the kitchen counter.",
   parentWatch: "The toes turn out or the band goes slack", fix: "Smaller steps; keep the band tight",
   transfer: "Stable ankles and hips for edges" });
-const PHYSIO = XR(PHYSIO_R1_O, [PHYSIO_R1_O, PHYSIO_R2_O, PHYSIO_R3_O]);
+/* The round order turns day by day (owner, 14 Dec 2026, F5), so a Yellow day
+   (2 rounds) and a Red day (1 round) do not always drop the same move: every
+   move runs at least 3 times in a Yellow week. A Green day runs all three.
+   Mon and Fri: 1-2-3 · Wed and Sat: 2-3-1 · Thu: 3-1-2. */
+const PHYSIO_A = XR(PHYSIO_R1_O, [PHYSIO_R1_O, PHYSIO_R2_O, PHYSIO_R3_O]);
+const PHYSIO_B = XR(PHYSIO_R2_O, [PHYSIO_R2_O, PHYSIO_R3_O, PHYSIO_R1_O]);
+const PHYSIO_C = XR(PHYSIO_R3_O, [PHYSIO_R3_O, PHYSIO_R1_O, PHYSIO_R2_O]);
 // The Ladder row of each power and physio move (TOP7, above).
 export const TOP7_OF = Object.fromEntries([
   ...[PULL, CALF, NORDIC, JUMPS].map(o => [o.name, "Power"]),
@@ -510,8 +516,8 @@ export const TOP7_OF = Object.fromEntries([
 /* Two rounds at the SAME total time (owner, 13 Dec 2026, item S): the list
    twice with each hold halved — not twice the time. The warm-up runs in round 1
    only (`rounds: 1`, see exAtRound). Splits are one 45 s hold a round (90 s a
-   day), no timed sets. Holds: 355 s in round 1, 295 s in round 2, 650 s in
-   all. The Today card's stretch minutes are estimated from this list. */
+   day), no timed sets. Timed holds: 325 s in round 1, 265 s in round 2, 590 s in
+   all; Band Shoulder Dislocates is counted, 8 reps a round (about 30 s). The Today card's stretch minutes are estimated from this list. */
 export const MORNING_ROUNDS = 2;
 const M = (o) => X({ block: "morning", driver: "time", ...o });
 export const MORNING = [
@@ -528,7 +534,9 @@ export const MORNING = [
       parentWatch: "A pinch in the low back, or pain past 7", fix: "Squeeze the glutes; lean back less", transfer: "A back for laybacks and spirals", cue: "Kneel, hands on the lower back; push the hips forward, lift the chest, head goes back last (layback and spiral line)." }),
   M({ name: "Kneeling Lat Stretch", work: 30, dose: "30 s", area: 11,
       parentWatch: "Arms out of one line, or low back sags", fix: "Bottle back in line; chest down less", transfer: "Free shoulders for arms overhead", cue: "Hands on a bench holding a bottle; chest sinks down." }),
-  M({ name: "Band Shoulder Dislocates", work: 30, dose: "30 s · 8 slow reps", area: 5,
+  /* Counted, not timed (owner, 14 Dec 2026, F2): 8 slow reps a round at
+     3.75 s a rep — the same 30 s a round the clock gave it. */
+  M({ name: "Band Shoulder Dislocates", driver: "reps", prescription: { reps: 8, secondsPerRep: 3.75 }, dose: "8 slow reps", area: 5,
       parentWatch: "Elbows bend, or the arms go fast", fix: "Widen the grip; go slower", transfer: "Shoulders that move freely overhead",
       cue: "Wide grip, arms straight, slow; narrow the grip as it gets easier." }),
   M({ name: "Seated Shoulder Extension Stretch", work: 30, dose: "30 s", area: 5,
@@ -552,7 +560,7 @@ export const DAYS = {
     equipment: ["Pull-up bar", "Resistance band", "Small ball", "Water bottles", "Mat"],
     prSentinel: "Pull-Ups — clean reps in Round 1",
     blocks: { warmup: [W.skips, W.ninety, W.balance],
-      main: [PULL, C.front, C.side, C.twist, C.hip, PHYSIO] }
+      main: [PULL, C.front, C.side, C.twist, C.hip, PHYSIO_A] }
   }),
   tuesday: DAY({
     title: "Calf Raise + Core", subtitle: "PM · ice day", badge: "TUE",
@@ -572,7 +580,7 @@ export const DAYS = {
     equipment: ["Pull-up bar", "Resistance band", "Small ball", "Water bottles", "Mat"],
     prSentinel: "Half-Turn Jumps (180°) — clean landings",
     blocks: { warmup: [W.skips, W.ninety, W.pogo],
-      main: [JUMPS, PULL, C.side, C.twist, C.hip, C.back, PHYSIO] }
+      main: [JUMPS, PULL, C.side, C.twist, C.hip, C.back, PHYSIO_B] }
   }),
   thursday: DAY({
     title: "Nordic + Core", subtitle: "PM · ice day", badge: "THU",
@@ -582,7 +590,7 @@ export const DAYS = {
     equipment: ["Resistance band", "Small ball", "Water bottles", "Mat"],
     prSentinel: "Nordic Hamstring Lower — slow, clean lowers",
     blocks: { warmup: [W.side, W.lunge, W.landings],
-      main: [NORDIC, C.front, C.side, C.twist, C.back, PHYSIO] }
+      main: [NORDIC, C.front, C.side, C.twist, C.back, PHYSIO_C] }
   }),
   friday: DAY({
     title: "Calf Raise + Core", subtitle: "PM · ice day", badge: "FRI",
@@ -592,7 +600,7 @@ export const DAYS = {
     equipment: ["Backpack", "Step", "Resistance band", "Small ball", "Water bottles", "Mat"],
     prSentinel: "Single-Leg Calf Raise (slow) — clean reps each leg",
     blocks: { warmup: [W.skips, W.ninety, W.balance],
-      main: [CALF, C.front, C.twist, C.hip, C.back, PHYSIO] }
+      main: [CALF, C.front, C.twist, C.hip, C.back, PHYSIO_A] }
   }),
   saturday: DAY({
     // Round 16 PR 2 (D3): a grown-up measures the splits after the morning stretch.
@@ -604,7 +612,7 @@ export const DAYS = {
     equipment: ["Pull-up bar", "Resistance band", "Small ball", "Water bottles", "Mat"],
     prSentinel: "Half-Turn Jumps (180°) — clean landings",
     blocks: { warmup: [W.side, W.lunge, W.pogo],
-      main: [JUMPS, PULL, C.front, C.side, C.hip, C.back, PHYSIO] }
+      main: [JUMPS, PULL, C.front, C.side, C.hip, C.back, PHYSIO_B] }
   }),
   sunday: {
     title: "Rope + Foam Roll — Recovery Only",
