@@ -260,6 +260,18 @@ Approved by the owner on 14 Dec 2026, 12:45 Alberta time. Branch `claude/loving-
 - Physio order by day (F5, data only; this replaces one fixed order on every day): Mon and Fri: Wall Knee Press (Hip Abduction Hold) · Airplane (Single-Leg Hip Hinge) · Lateral Band Walk (Band Toe Walk Sideways). Wed and Sat: Airplane (Single-Leg Hip Hinge) · Lateral Band Walk (Band Toe Walk Sideways) · Wall Knee Press (Hip Abduction Hold). Thu: Lateral Band Walk (Band Toe Walk Sideways) · Wall Knee Press (Hip Abduction Hold) · Airplane (Single-Leg Hip Hinge). Green runs all three; Yellow the first two; Red the first. A Yellow week runs Wall Knee Press 3, Airplane 4, Lateral Band Walk 3. Tuesday has no physio station. Doses, cues and every other station unchanged. Green day minutes are the same to the second; Yellow and Red minutes follow the moves they now run (Yellow: Wed 1078 → 988 s, Thu 1023 → 933 s, Sat 1053 → 963 s; Red: Thu 637 → 546 s, Wed and Sat unchanged).
 - sw.js v41 → v42.
 
+## Grown-up Zone layout (14 Dec 2026, owner's G1–G9, "Weekly report")
+- Overview is a summary (G1): one status line, the four tiles (sessions done, adherence, total minutes, avg min/session), "Needs you" (step-up asks, the split check on Friday and Saturday, still-tight spots — each opens its tab), "Last week" with one line for each part of the weekly report (days, time vs plan, stretch, training, recovery, steps, split check, Body Check and pain, her answers — added up from the report's own rows by `reportBrief`) and "Full report ›", and the coach's read with the Body Check line. No table on the Overview.
+- App version beside the title on every tab (G2): "APP v49" from this device's newest cache; "APP VERSION NOT KNOWN YET" before the first cache. The Settings line stays.
+- Weekly report tab (G3), second tab: the whole report as it was on the Overview, every table, the folded sessions and the parent email it goes to.
+- Standing rules moved to the end of Coaching, word for word (G4).
+- Good news is green with a tick (G5): the Overview's all-clear line, and "No stop-rule events" on Analytics (was a red dot); flags and stop events keep their red and yellow cards. The still-tight card moved to Analytics › Quality & readiness.
+- Tabs wrap onto rows (G6): a grid, nothing scrolls off the edge of a phone.
+- Split check in "Needs you" only on Friday ("Tomorrow") and Saturday ("Today", gone once Saturday's is saved) (G7).
+- Analytics in six folding groups, closed until opened (G8): At a glance · Safety & flags · Consistency & load · Quality & readiness · Focus & learning · Coach's read & next step. An opened group stays open across a redraw (period switch, a save): `state.guOpen`, kept by a `toggle` listener.
+- Move Library one line per move, name and dose (G9); a move opens to its photo, "Watch the move" and its cues. The group folds are unchanged.
+- sw.js v42 → v43.
+
 ## Feature map (Q10 B — read by the feature check in `.github/workflows/test.yml`)
 - Week plan content — files: js/data.js, js/sport.js — test: test/smoke.mjs
 - Bar lead-in — files: js/data.js, core/engine.js, test/leadin.mjs — test: test/leadin.mjs
@@ -287,3 +299,4 @@ Approved by the owner on 14 Dec 2026, 12:45 Alberta time. Branch `claude/loving-
 - Grown-up Zone folded sessions — files: core/vm/report.js, core/screens/report.js — test: core/test/report.mjs
 - Stretch finish title — files: core/vm/session.js, core/screens/session.js — test: core/test/dayrecords.mjs
 - Physio order by day — files: js/data.js — test: test/smoke.mjs
+- Grown-up Zone layout (summary Overview, Weekly report tab, version chip, folding Analytics and Move Library) — files: core/vm/grownup.js, core/screens/grownup.js, core/main.js — test: core/test/grownup.mjs

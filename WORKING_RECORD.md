@@ -542,3 +542,6 @@ Approved by the owner on 14 Dec 2026, 12:45 Alberta time; plan v1 approved the s
 - Proposals, not built: keep each session fold's open or closed state through a redraw; the "Steps" table still says "Front 1 → 2" (could name the two moves); the session header during the stretch still shows the day's training title.
 - Browser check (headless Chromium, iPad 1180×820 and phone 390×844, both apps, a week Dec 7–13 seeded through the app's own engine, no page errors): My week shows every training row by move name with no sideways scroll; the stretch table reads "8 of 8 reps"; the Grown-up Zone shows 13 folds of 48 px, only the over-plan Sunday open, and a tap opens a fold; the stretch finish line reads "Morning stretch · 13 min · 9 of 9 stretches"; Wednesday's Today list names the physio station by its new first move. No fault found.
 - Open: the real iPad and phone after the merge.
+
+## Round 2026-12-14 — Grown-up Zone layout (owner's G1–G9, shared core)
+Rows G1–G9 in the swim record (same round). Branch `claude/grownup-layout` from main; `core/` identical to swim; sw.js v42 → v43. Browser (a week Dec 7–13 seeded through the engine): Overview 1,138 px iPad / 1,834 px phone; Weekly report tab 18 tables and the parent email; Analytics 6 groups, an opened group stays open across a period switch; Move Library 89 lines; no page errors.
