@@ -1,7 +1,7 @@
 /* ============================================================
    CONTENT MODEL — workout data, overload, and static tables.
    Round 16 (Dec 2026): each training day = Warm-up (2 rounds) → Main set
-   (Traffic-Light rounds); a morning stretch card Mon–Sat; Sunday = Spa
+   (Traffic-Light rounds); a morning stretch card every day (Sunday too since 15 Dec 2026); Sunday = Spa
    (recovery only). See the ROUND 16 HOME PLAN section below.
    Plan content is the Jenn Skating Dryland 2026.2 (v10) plan on the
    Splash-style engine: GO always runs the day's main workout.
@@ -512,7 +512,7 @@ export const TOP7_OF = Object.fromEntries([
   ...[PULL, CALF, NORDIC, JUMPS].map(o => [o.name, "Power"]),
   ...[PHYSIO_R1_O, PHYSIO_R2_O, PHYSIO_R3_O].map(o => [o.name, "Physio"])]);
 
-/* ---- the morning stretch (Mon–Sat): the whole list twice, about 13 min ---- */
+/* ---- the morning stretch (every day; Sunday since 15 Dec 2026, S1): the whole list twice, about 13 min ---- */
 /* Two rounds at the SAME total time (owner, 13 Dec 2026, item S): the list
    twice with each hold halved — not twice the time. The warm-up runs in round 1
    only (`rounds: 1`, see exAtRound). Splits are one 45 s hold a round (90 s a
@@ -632,14 +632,14 @@ export const DAYS = {
       { block: "recovery", name: "Foam Roll Glutes", parentWatch: "Rolling fast, or holding the breath on a sore spot", redFlag: "Slow down; stop on the spot and breathe", transfer: "Loose hips for take-offs", area: 13, dose: "45s/side", cue: "Sit on it, ankle on the knee, lean to that side.", why: "Bridges and landings." },
       { block: "recovery", name: "Foam Roll Upper Back (arms overhead)", parentWatch: "Rolling onto the low back or neck", redFlag: "Stay between the shoulder blades", transfer: "A tall line in spins", area: 11, dose: "60s", cue: "Never the low back or neck.", why: "Pull work." },
       { block: "recovery", name: "Massage Gun Touch-Up", parentWatch: "Gun on the spine or neck, or it hurts", redFlag: "Lowest speed; on the muscle only", transfer: "An easier start to the new week", work: 120, dose: "2 min", cue: "A parent holds it, lowest speed, big muscles only.", why: "Parent only." },
-      { block: "recovery", name: "Foam Roll IT Band (Side of the Thigh)", parentWatch: "Rolling fast, or onto the knee or hip bone", redFlag: "Slow down; stay on the muscle", transfer: "Loose outer thighs for edges", area: 8, work: 240, eachSide: true, dose: "2 × 1 min each side",
+      { block: "recovery", name: "Foam Roll IT Band (Side of the Thigh)", physio: true, parentWatch: "Rolling fast, or onto the knee or hip bone", redFlag: "Slow down; stay on the muscle", transfer: "Loose outer thighs for edges", area: 8, work: 240, eachSide: true, dose: "2 × 1 min each side",
         cue: "Or the massage gun; stay on muscle, not bone.", why: "Physio stretch." }
     ],
     recoveryHolds: [
-      X({ name: "Standing Quad Stretch", parentWatch: "Knee swings forward or out, or the back arches", fix: "Knees together; hold the wall", transfer: "A loose front of thigh for landings", area: 8, block: "recovery", driver: "reps", prescription: { reps: 3, sides: 2, holdSeconds: 20, sideWord: "leg" }, dose: "3 × 20 s each leg", cue: "Knees together, stand tall." }),
-      X({ name: "Towel Toe Curl (sitting)", parentWatch: "The heel lifts, or the toes cramp", fix: "Heel down; smaller pulls", transfer: "Strong toes and arches in the boot", area: 15, block: "recovery", driver: "reps", prescription: { reps: 3, sides: 2, holdSeconds: 20 }, dose: "3 × 20 s each foot", cue: "Heel stays down; pull the towel with the toes." }),
+      X({ name: "Standing Quad Stretch", physio: true, parentWatch: "Knee swings forward or out, or the back arches", fix: "Knees together; hold the wall", transfer: "A loose front of thigh for landings", area: 8, block: "recovery", driver: "reps", prescription: { reps: 3, sides: 2, holdSeconds: 20, sideWord: "leg" }, dose: "3 × 20 s each leg", cue: "Knees together, stand tall." }),
+      X({ name: "Towel Toe Curl (sitting)", physio: true, parentWatch: "The heel lifts, or the toes cramp", fix: "Heel down; smaller pulls", transfer: "Strong toes and arches in the boot", area: 15, block: "recovery", driver: "reps", prescription: { reps: 3, sides: 2, holdSeconds: 20, sideWord: "foot" }, dose: "3 × 20 s each foot", cue: "Heel stays down; pull the towel with the toes." }),
       X({ name: "Hip CARs", parentWatch: "The pelvis or trunk moves, or the body tips", fix: "Hand on a wall; smaller circle", transfer: "Free hips for spins and spirals", area: 7, block: "recovery", driver: "reps", prescription: { reps: 3, sides: 2, dirs: 2 }, dose: "3 each way, each leg", cue: "Hand on the wall, standing leg stays down; lift the other knee to hip height, open it out, take it behind, bring it back; trunk and pelvis still." }),
-      X({ name: "Superman Hold", parentWatch: "Your neck craning up and your arms flapping fast", fix: "Lift lower, look at the floor, and hold the shape still", transfer: "A long back for spirals and laybacks", area: 11, block: "recovery", driver: "reps", prescription: { reps: 3, holdSeconds: 8 }, dose: "3 × 8 s", cue: "Lift the chest, long not crunched.", searchableName: "superman thoracic extension hold" }),
+      // 15 Dec 2026 (owner, S3): Superman Hold dropped here — she does it 5 times a week.
       X({ name: "Active Split Slide", parentWatch: "Your pelvis twisting to let you slide further", fix: "Slide less far and keep both hip bones facing the same way", transfer: "Splits for spirals and split jumps", area: 14, block: "recovery", driver: "time", work: 60, eachSide: true, dose: "30 s each side", cue: "Socks on a smooth floor; slide slowly into the front split only as far as she controls, then pull back with the legs; hips square; never a passive over-split.", searchableName: "active split flexibility drill" }),
       X({ name: "Half-Kneeling Hip Flexor Stretch (hold)", parentWatch: "Low back arches or the chest leans", fix: "Tuck the tail under; stand taller", transfer: "Long hips for spirals and a tall line", area: 7, block: "recovery", driver: "time", work: 60, eachSide: true, dose: "30 s each side", cue: "Tuck the tail under, stand tall.", searchableName: "half kneeling hip flexor stretch" })
     ],
