@@ -348,7 +348,7 @@ export const INTENT_WORDS = ["SHARP", "LOCK", "DRIVE", "HOLD", "PULL"];
    session runs that step (warm-up round 1 one step lower).
    ============================================================ */
 export const WARMUP_ROUNDS = 2;
-export const STATION_CHANGE = 10;   // seconds after every main-set station (between rounds: the round-rest setting, 15 s, since R-A)
+export const STATION_CHANGE = 10;   // seconds after every main-set station (between rounds: the main round-rest setting, 25 s, since 17 Dec 2026)
 
 /* A day lists a station by key; `base` is the dose, the same at every step. */
 const ST = (station, base) => ({ station, base });
