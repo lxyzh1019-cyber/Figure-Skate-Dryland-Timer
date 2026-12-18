@@ -426,6 +426,8 @@ const SPORT_STRETCH = "Camel Pose (kneeling backbend)";
   // The seconds were re-frozen on 11 Dec 2026 (item 7: the estimate counts the steps between clocks); the keys and doses are unchanged.
   // Re-frozen on 14 Dec 2026 (F5): Wed, Thu and Sat start the physio station on another of its three moves, so that
   // station's first dose changed and the Yellow and Red minutes moved with the moves they now run; Green is the same to the second.
+  // Seconds re-frozen on 17 Dec 2026 (round breaks per block: warm-up 10 s, main 25 s): Mon–Sat green +15 s, yellow +5 s,
+  // red −5 s exactly, Sunday the same; the keys and doses are unchanged.
   localStorage.clear(); store.migrate();
   const fs = await import("node:fs");
   const before = JSON.parse(fs.readFileSync(new URL("./rev9-day-baseline.json", import.meta.url), "utf8"));
